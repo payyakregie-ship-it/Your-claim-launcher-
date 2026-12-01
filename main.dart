@@ -488,7 +488,7 @@ class HomePage extends StatelessWidget {
         const SizedBox(height: 20),
         const InfoCard(
           title: 'MOD LOADER STATUS',
-          message: 'Game launching is implemented. Loading .geode mods still requires a compatible native Geode integration.',
+          message: 'Full Geometry Dash opens through the official Geode launcher. Geode loads enabled mods; Lite opens without mods.',
           icon: Icons.info_outline,
         ),
       ],
