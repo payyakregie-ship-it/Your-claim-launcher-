@@ -266,6 +266,22 @@ class _DashboardPageState extends State<DashboardPage> {
         appBar: AppBar(
           title: Text('URCLAIM • ${titles[selectedIndex]}',
               style: const TextStyle(fontWeight: FontWeight.bold)),
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: TextButton.icon(
+                style: TextButton.styleFrom(foregroundColor: Colors.amber),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const CoinCurrencyPage(),
+                  ),
+                ),
+                icon: const Icon(Icons.monetization_on_outlined),
+                label: const Text('COIN CURRENCY'),
+              ),
+            ),
+          ],
         ),
         body: IndexedStack(index: selectedIndex, children: pages),
         bottomNavigationBar: NavigationBar(
@@ -283,6 +299,107 @@ class _DashboardPageState extends State<DashboardPage> {
             NavigationDestination(icon: Icon(Icons.person_outline), label: 'Account'),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class CoinCurrencyPage extends StatefulWidget {
+  const CoinCurrencyPage({super.key});
+
+  @override
+  State<CoinCurrencyPage> createState() => _CoinCurrencyPageState();
+}
+
+class _CoinCurrencyPageState extends State<CoinCurrencyPage> {
+  int coins = 0;
+  final List<String> activity = ['Welcome to Coin Currency'];
+
+  void completeDemoTest() {
+    setState(() {
+      coins += 5;
+      activity.insert(0, '+5 coins • Demo mod test completed');
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('+5 demo coins added!')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('COIN CURRENCY')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: panelColor,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: Colors.amber.withValues(alpha: 0.65)),
+            ),
+            child: Column(
+              children: [
+                const Icon(Icons.monetization_on, color: Colors.amber, size: 54),
+                const SizedBox(height: 12),
+                const Text('YOUR COIN BALANCE',
+                    style: TextStyle(color: Colors.white70, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                Text('$coins',
+                    style: const TextStyle(
+                      color: Colors.amber,
+                      fontSize: 42,
+                      fontWeight: FontWeight.w900,
+                    )),
+                const Text('COINS',
+                    style: TextStyle(letterSpacing: 3, fontWeight: FontWeight.bold)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+          const Text('EARN COINS',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          Card(
+            color: panelColor,
+            child: ListTile(
+              leading: const Icon(Icons.science_outlined, color: Colors.amber),
+              title: const Text('MOD TEST REWARD (DEMO)'),
+              subtitle: const Text('Try the sample test task to receive 5 demo coins.'),
+              trailing: const Icon(Icons.add_circle_outline, color: Colors.amber),
+              onTap: completeDemoTest,
+            ),
+          ),
+          const SizedBox(height: 18),
+          const Text('COIN ACTIVITY',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          Card(
+            color: panelColor,
+            child: activity.isEmpty
+                ? const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Text('No coin activity yet.',
+                        style: TextStyle(color: Colors.white70)),
+                  )
+                : Column(
+                    children: activity
+                        .map((entry) => ListTile(
+                              dense: true,
+                              leading: const Icon(Icons.history, color: Colors.amber),
+                              title: Text(entry),
+                            ))
+                        .toList(),
+                  ),
+          ),
+          const SizedBox(height: 12),
+          const InfoCard(
+            title: 'DEMO CURRENCY',
+            message: 'Coins are fictional launcher points, not real money. This demo balance and activity reset when the launcher restarts. Real mod testing, account syncing, and confirmed bad-mod deductions are not connected yet.',
+            icon: Icons.info_outline,
+          ),
+        ],
       ),
     );
   }
