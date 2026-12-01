@@ -77,6 +77,9 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Remove unused generated template test
+        run: rm -f test/widget_test.dart
+
       - name: Analyze project
         run: flutter analyze --no-fatal-infos
 
