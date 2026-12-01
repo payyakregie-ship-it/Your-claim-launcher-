@@ -294,6 +294,36 @@ class HomePage extends StatelessWidget {
   static const MethodChannel _channel =
       MethodChannel('urclaim_launcher/apps');
 
+  static const String _youtubeChannelUrl =
+      'https://youtube.com/@urclaim222?si=HHZfResOKKeLjH38';
+
+  Future<void> _openYoutubeChannel(BuildContext context) async {
+    try {
+      final bool opened = await _channel.invokeMethod<bool>(
+            'openExternalUrl',
+            {'url': _youtubeChannelUrl},
+          ) ??
+          false;
+      if (!opened && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open the YouTube channel.')),
+        );
+      }
+    } on PlatformException catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.message ?? 'Could not open YouTube.')),
+        );
+      }
+    } on MissingPluginException {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('YouTube link integration is unavailable.')),
+        );
+      }
+    }
+  }
+
   Future<void> _checkAndLaunch(
     BuildContext context,
     String packageName,
@@ -506,6 +536,17 @@ class HomePage extends StatelessWidget {
               Text('Browse mods, save ideas, and manage your projects.',
                   style: TextStyle(color: Colors.white70)),
             ],
+          ),
+        ),
+        Card(
+          color: panelColor,
+          child: ListTile(
+            leading: const Icon(Icons.play_circle_fill, color: accentColor, size: 32),
+            title: const Text('SUBSCRIBE TO URCLAIM222',
+                style: TextStyle(fontWeight: FontWeight.bold)),
+            subtitle: const Text('Optional — support the channel on YouTube.'),
+            trailing: const Icon(Icons.open_in_new),
+            onTap: () => _openYoutubeChannel(context),
           ),
         ),
         const SizedBox(height: 16),
