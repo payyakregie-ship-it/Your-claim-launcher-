@@ -327,80 +327,183 @@ class _CoinCurrencyPageState extends State<CoinCurrencyPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('COIN CURRENCY')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: panelColor,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: Colors.amber.withValues(alpha: 0.65)),
-            ),
-            child: Column(
-              children: [
-                const Icon(Icons.monetization_on, color: Colors.amber, size: 54),
-                const SizedBox(height: 12),
-                const Text('YOUR COIN BALANCE',
-                    style: TextStyle(color: Colors.white70, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 8),
-                Text('$coins',
-                    style: const TextStyle(
-                      color: Colors.amber,
-                      fontSize: 42,
-                      fontWeight: FontWeight.w900,
-                    )),
-                const Text('COINS',
-                    style: TextStyle(letterSpacing: 3, fontWeight: FontWeight.bold)),
-              ],
-            ),
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('COIN CURRENCY'),
+          bottom: const TabBar(
+            indicatorColor: Colors.amber,
+            labelColor: Colors.amber,
+            unselectedLabelColor: Colors.white70,
+            tabs: [
+              Tab(icon: Icon(Icons.monetization_on_outlined), text: 'COIN CURRENCY'),
+              Tab(icon: Icon(Icons.emoji_events_outlined), text: 'MOST COINS'),
+            ],
           ),
-          const SizedBox(height: 18),
-          const Text('EARN COINS',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          Card(
+        ),
+        body: TabBarView(
+          children: [
+            _buildCurrencyTab(),
+            const MostCoinsPage(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCurrencyTab() {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: panelColor,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: Colors.amber.withValues(alpha: 0.65)),
+          ),
+          child: Column(
+            children: [
+              const Icon(Icons.monetization_on, color: Colors.amber, size: 54),
+              const SizedBox(height: 12),
+              const Text('YOUR COIN BALANCE',
+                  style: TextStyle(color: Colors.white70, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              Text('$coins',
+                  style: const TextStyle(
+                    color: Colors.amber,
+                    fontSize: 42,
+                    fontWeight: FontWeight.w900,
+                  )),
+              const Text('COINS',
+                  style: TextStyle(letterSpacing: 3, fontWeight: FontWeight.bold)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        const Text('EARN COINS',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        Card(
+          color: panelColor,
+          child: ListTile(
+            leading: const Icon(Icons.science_outlined, color: Colors.amber),
+            title: const Text('MOD TEST REWARD (DEMO)'),
+            subtitle: const Text('Try the sample test task to receive 5 demo coins.'),
+            trailing: const Icon(Icons.add_circle_outline, color: Colors.amber),
+            onTap: completeDemoTest,
+          ),
+        ),
+        const SizedBox(height: 18),
+        const Text('COIN ACTIVITY',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        Card(
+          color: panelColor,
+          child: activity.isEmpty
+              ? const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text('No coin activity yet.',
+                      style: TextStyle(color: Colors.white70)),
+                )
+              : Column(
+                  children: activity
+                      .map((entry) => ListTile(
+                            dense: true,
+                            leading: const Icon(Icons.history, color: Colors.amber),
+                            title: Text(entry),
+                          ))
+                      .toList(),
+                ),
+        ),
+        const SizedBox(height: 12),
+        const InfoCard(
+          title: 'DEMO CURRENCY',
+          message: 'Coins are fictional launcher points, not real money. This demo balance and activity reset when the launcher restarts. Real tasks, account syncing, and confirmed coin deductions are not connected yet.',
+          icon: Icons.info_outline,
+        ),
+      ],
+    );
+  }
+}
+
+class MostCoinsPage extends StatelessWidget {
+  const MostCoinsPage({super.key});
+
+  static const List<Map<String, Object>> previewPlayers = [
+    {'name': 'DemoPlayer1', 'coins': 2500},
+    {'name': 'DemoPlayer2', 'coins': 1800},
+    {'name': 'DemoPlayer3', 'coins': 1200},
+    {'name': 'DemoPlayer4', 'coins': 850},
+    {'name': 'DemoPlayer5', 'coins': 400},
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: panelColor,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: Colors.amber.withValues(alpha: 0.6)),
+          ),
+          child: const Column(
+            children: [
+              Icon(Icons.emoji_events, color: Colors.amber, size: 48),
+              SizedBox(height: 10),
+              Text('MOST COINS',
+                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+              SizedBox(height: 6),
+              Text('Players ranked by their coin balances',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white70)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        const Text('TOP PLAYERS',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        ...List.generate(previewPlayers.length, (index) {
+          final player = previewPlayers[index];
+          final rank = index + 1;
+          final medal = rank == 1
+              ? '🥇'
+              : rank == 2
+                  ? '🥈'
+                  : rank == 3
+                      ? '🥉'
+                      : '#$rank';
+          return Card(
             color: panelColor,
             child: ListTile(
-              leading: const Icon(Icons.science_outlined, color: Colors.amber),
-              title: const Text('MOD TEST REWARD (DEMO)'),
-              subtitle: const Text('Try the sample test task to receive 5 demo coins.'),
-              trailing: const Icon(Icons.add_circle_outline, color: Colors.amber),
-              onTap: completeDemoTest,
+              leading: CircleAvatar(
+                backgroundColor: Colors.amber.withValues(alpha: 0.16),
+                child: Text(medal, style: const TextStyle(fontSize: 17)),
+              ),
+              title: Text(player['name']! as String,
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
+              trailing: Text(
+                '${(player['coins']! as int).toString()} coins',
+                style: const TextStyle(
+                  color: Colors.amber,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ),
-          ),
-          const SizedBox(height: 18),
-          const Text('COIN ACTIVITY',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          Card(
-            color: panelColor,
-            child: activity.isEmpty
-                ? const Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text('No coin activity yet.',
-                        style: TextStyle(color: Colors.white70)),
-                  )
-                : Column(
-                    children: activity
-                        .map((entry) => ListTile(
-                              dense: true,
-                              leading: const Icon(Icons.history, color: Colors.amber),
-                              title: Text(entry),
-                            ))
-                        .toList(),
-                  ),
-          ),
-          const SizedBox(height: 12),
-          const InfoCard(
-            title: 'DEMO CURRENCY',
-            message: 'Coins are fictional launcher points, not real money. This demo balance and activity reset when the launcher restarts. Real mod testing, account syncing, and confirmed bad-mod deductions are not connected yet.',
-            icon: Icons.info_outline,
-          ),
-        ],
-      ),
+          );
+        }),
+        const SizedBox(height: 12),
+        const InfoCard(
+          title: 'LEADERBOARD PREVIEW',
+          message: 'These are sample players to show the leaderboard design. Live player names, shared coin balances, and automatic ranking updates need account sign-in and an online database. The demo list is not connected to real players yet.',
+          icon: Icons.info_outline,
+        ),
+      ],
     );
   }
 }
