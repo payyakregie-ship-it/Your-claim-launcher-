@@ -73,6 +73,20 @@ jobs:
                                       result.success(true)
                                   }
                               }
+                              "openExternalUrl" -> {
+                                  val targetUrl = call.argument<String>("url")
+                                  val uri = try { Uri.parse(targetUrl ?: "") } catch (_: Exception) { null }
+                                  if (uri == null || (uri.scheme != "https" && uri.scheme != "http")) {
+                                      result.error("INVALID_URL", "Only valid HTTP(S) links are allowed.", null)
+                                  } else {
+                                      try {
+                                          startActivity(Intent(Intent.ACTION_VIEW, uri))
+                                          result.success(true)
+                                      } catch (_: Exception) {
+                                          result.success(false)
+                                      }
+                                  }
+                              }
                               "openFullGameStore" -> {
                                   val marketIntent = Intent(
                                       Intent.ACTION_VIEW,
