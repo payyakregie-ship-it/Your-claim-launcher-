@@ -1,0 +1,681 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+const Color backgroundColor = Color(0xFF090909);
+const Color panelColor = Color(0xFF171717);
+const Color accentColor = Color(0xFFE50914);
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const UrclaimLauncherApp());
+}
+
+class UrclaimLauncherApp extends StatelessWidget {
+  const UrclaimLauncherApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'URCLAIM LAUNCHER',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: backgroundColor,
+        colorScheme: const ColorScheme.dark(
+          primary: accentColor,
+          secondary: accentColor,
+          surface: panelColor,
+        ),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: backgroundColor,
+          foregroundColor: Colors.white,
+          elevation: 0,
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: panelColor,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide.none,
+          ),
+        ),
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: accentColor,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+        ),
+      ),
+      home: const DownloadCheckPage(),
+    );
+  }
+}
+
+class DownloadCheckPage extends StatelessWidget {
+  const DownloadCheckPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.shield_outlined, color: accentColor, size: 76),
+              const SizedBox(height: 20),
+              const Text(
+                'URCLAIM LAUNCHER',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 27, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Did you download this from the real URCLAIM.COM?',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 16),
+              ),
+              const SizedBox(height: 28),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(builder: (_) => const WelcomePage()),
+                  ),
+                  child: const Text('YES, CONTINUE'),
+                ),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(builder: (_) => const WarningPage()),
+                ),
+                child: const Text('NO / NOT SURE'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class WarningPage extends StatelessWidget {
+  const WarningPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.warning_amber_rounded,
+                  color: accentColor, size: 76),
+              const SizedBox(height: 18),
+              const Text(
+                'PLEASE CHECK THE SOURCE',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Only install apps from a source you trust. This reminder does not verify the APK.',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 24),
+              ElevatedButton(
+                onPressed: () => Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(builder: (_) => const WelcomePage()),
+                ),
+                child: const Text('CONTINUE ANYWAY'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class WelcomePage extends StatelessWidget {
+  const WelcomePage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(26),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.extension, color: accentColor, size: 82),
+              const SizedBox(height: 22),
+              const Text(
+                'WELCOME TO URCLAIM!',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'GEODE ALTERNATIVE',
+                style: TextStyle(
+                  color: accentColor,
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 2,
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'CREATE. CUSTOMIZE. SHARE.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white70),
+              ),
+              const SizedBox(height: 30),
+              const Text(
+                'Make sure to subscribe to my channel!',
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 22),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () => Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const DashboardPage(),
+                    ),
+                  ),
+                  child: const Text('CONTINUE'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class DashboardPage extends StatefulWidget {
+  const DashboardPage({super.key});
+
+  @override
+  State<DashboardPage> createState() => _DashboardPageState();
+}
+
+class _DashboardPageState extends State<DashboardPage> {
+  int selectedIndex = 0;
+
+  final List<Widget> pages = const [
+    HomePage(),
+    ModStorePage(),
+    AiCreatorPage(),
+    MyModsPage(),
+    CommunityPage(),
+    AccountPage(),
+  ];
+
+  final List<String> titles = const [
+    'Home', 'Mod Store', 'AI Creator', 'My Mods', 'Community', 'Account'
+  ];
+
+  Future<bool> _confirmExit() async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: panelColor,
+        title: const Text('EVERYTHING IS ALL RIGHT!'),
+        content: const Text('Do you want to leave URCLAIM LAUNCHER?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('STAY'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('EXIT'),
+          ),
+        ],
+      ),
+    );
+    return result ?? false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (!didPop && await _confirmExit() && mounted) {
+          Navigator.of(context).pop();
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text('URCLAIM • ${titles[selectedIndex]}',
+              style: const TextStyle(fontWeight: FontWeight.bold)),
+        ),
+        body: IndexedStack(index: selectedIndex, children: pages),
+        bottomNavigationBar: NavigationBar(
+          backgroundColor: panelColor,
+          indicatorColor: accentColor.withValues(alpha: 0.25),
+          selectedIndex: selectedIndex,
+          onDestinationSelected: (index) =>
+              setState(() => selectedIndex = index),
+          destinations: const [
+            NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
+            NavigationDestination(icon: Icon(Icons.storefront_outlined), label: 'Store'),
+            NavigationDestination(icon: Icon(Icons.auto_awesome), label: 'AI'),
+            NavigationDestination(icon: Icon(Icons.extension_outlined), label: 'My Mods'),
+            NavigationDestination(icon: Icon(Icons.people_outline), label: 'Community'),
+            NavigationDestination(icon: Icon(Icons.person_outline), label: 'Account'),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class HomePage extends StatelessWidget {
+  const HomePage({super.key});
+
+  static const MethodChannel _channel =
+      MethodChannel('urclaim_launcher/apps');
+
+  Future<void> _checkAndLaunch(
+    BuildContext context,
+    String packageName,
+    String gameName,
+  ) async {
+    try {
+      final bool installed = await _channel.invokeMethod<bool>(
+            'isAppInstalled',
+            {'packageName': packageName},
+          ) ??
+          false;
+
+      if (!context.mounted) return;
+
+      if (!installed) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$gameName is not installed. Please install it first.')),
+        );
+        return;
+      }
+
+      final bool launched = await _channel.invokeMethod<bool>(
+            'launchApp',
+            {'packageName': packageName},
+          ) ??
+          false;
+
+      if (!launched && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not open $gameName.')),
+        );
+      }
+    } on PlatformException catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.message ?? 'Unable to open game.')),
+        );
+      }
+    } on MissingPluginException {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Android game-launch integration is unavailable.')),
+        );
+      }
+    }
+  }
+
+  void _showGameOptions(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: panelColor,
+        title: const Text('CHOOSE YOUR GAME'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.bolt, color: accentColor),
+              title: const Text('Geometry Dash'),
+              onTap: () {
+                Navigator.pop(dialogContext);
+                _checkAndLaunch(
+                  context,
+                  'com.robtopx.geometryjump',
+                  'Geometry Dash',
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.flash_on, color: accentColor),
+              title: const Text('Geometry Dash Lite'),
+              onTap: () {
+                Navigator.pop(dialogContext);
+                _checkAndLaunch(
+                  context,
+                  'com.robtopx.geometryjumplite',
+                  'Geometry Dash Lite',
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            color: panelColor,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: accentColor.withValues(alpha: 0.5)),
+          ),
+          child: const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('YOUR MODDING HUB',
+                  style: TextStyle(color: accentColor, fontWeight: FontWeight.bold)),
+              SizedBox(height: 10),
+              Text('Create something amazing.',
+                  style: TextStyle(fontSize: 25, fontWeight: FontWeight.bold)),
+              SizedBox(height: 8),
+              Text('Browse mods, save ideas, and manage your projects.',
+                  style: TextStyle(color: Colors.white70)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 22),
+        SizedBox(
+          height: 62,
+          child: ElevatedButton.icon(
+            onPressed: () => _showGameOptions(context),
+            icon: const Icon(Icons.play_arrow),
+            label: const Text('PLAY GEOMETRY DASH',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+          ),
+        ),
+        const SizedBox(height: 20),
+        const InfoCard(
+          title: 'MOD LOADER STATUS',
+          message: 'Game launching is implemented. Loading .geode mods still requires a compatible native Geode integration.',
+          icon: Icons.info_outline,
+        ),
+      ],
+    );
+  }
+}
+
+class ModStorePage extends StatefulWidget {
+  const ModStorePage({super.key});
+
+  @override
+  State<ModStorePage> createState() => _ModStorePageState();
+}
+
+class _ModStorePageState extends State<ModStorePage> {
+  final TextEditingController controller = TextEditingController();
+  final List<Map<String, String>> mods = const [
+    {'name': 'Auto Deco', 'description': 'Decoration helper concept'},
+    {'name': 'Frame Perfect Counter', 'description': 'Timing counter concept'},
+    {'name': 'Impossible Layout List', 'description': 'Level list concept'},
+    {'name': 'Practice Helper', 'description': 'Practice utility concept'},
+  ];
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final query = controller.text.toLowerCase();
+    final results = mods.where((mod) =>
+        mod['name']!.toLowerCase().contains(query) ||
+        mod['description']!.toLowerCase().contains(query)).toList();
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: TextField(
+            controller: controller,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(
+              hintText: 'Search demo mod listings...',
+              prefixIcon: Icon(Icons.search),
+            ),
+          ),
+        ),
+        Expanded(
+          child: results.isEmpty
+              ? const Center(child: Text('No matching listings.'))
+              : ListView.builder(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  itemCount: results.length,
+                  itemBuilder: (context, index) => Card(
+                    color: panelColor,
+                    child: ListTile(
+                      leading: const Icon(Icons.extension, color: accentColor),
+                      title: Text(results[index]['name']!),
+                      subtitle: Text(results[index]['description']!),
+                      onTap: () => ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('A real mod catalog and download service have not been connected.')),
+                      ),
+                    ),
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+class AiCreatorPage extends StatefulWidget {
+  const AiCreatorPage({super.key});
+
+  @override
+  State<AiCreatorPage> createState() => _AiCreatorPageState();
+}
+
+class _AiCreatorPageState extends State<AiCreatorPage> {
+  final TextEditingController controller = TextEditingController();
+  final List<String> ideas = [];
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  void saveIdea() {
+    final value = controller.text.trim();
+    if (value.isEmpty) return;
+    setState(() {
+      ideas.insert(0, value);
+      controller.clear();
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Idea saved in this session.')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text('AI MOD CREATOR',
+            style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        const Text('Write down your mod idea. An AI generation service is not connected yet.',
+            style: TextStyle(color: Colors.white70)),
+        const SizedBox(height: 16),
+        TextField(
+          controller: controller,
+          minLines: 4,
+          maxLines: 6,
+          decoration: const InputDecoration(
+            hintText: 'Describe your mod idea...',
+            alignLabelWithHint: true,
+          ),
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton.icon(
+            onPressed: saveIdea,
+            icon: const Icon(Icons.save_outlined),
+            label: const Text('SAVE IDEA'),
+          ),
+        ),
+        const SizedBox(height: 20),
+        const Text('SAVED IDEAS',
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+        if (ideas.isEmpty)
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text('No ideas saved in this session.',
+                style: TextStyle(color: Colors.white60)),
+          )
+        else
+          ...ideas.map((idea) => Card(
+                color: panelColor,
+                child: ListTile(
+                  leading: const Icon(Icons.lightbulb_outline, color: accentColor),
+                  title: Text(idea),
+                ),
+              )),
+      ],
+    );
+  }
+}
+
+class MyModsPage extends StatelessWidget {
+  const MyModsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: InfoCard(
+            title: 'MY MODS',
+            message: 'Installed mod management needs a compatible native mod-loader integration.',
+            icon: Icons.extension_outlined,
+          ),
+        ),
+      );
+}
+
+class CommunityPage extends StatelessWidget {
+  const CommunityPage({super.key});
+
+  @override
+  Widget build(BuildContext context) => const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: InfoCard(
+            title: 'COMMUNITY',
+            message: 'Community posts and sharing require an online service and user accounts.',
+            icon: Icons.people_outline,
+          ),
+        ),
+      );
+}
+
+class AccountPage extends StatelessWidget {
+  const AccountPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: const [
+        CircleAvatar(
+          radius: 38,
+          backgroundColor: accentColor,
+          child: Icon(Icons.person, size: 42, color: Colors.white),
+        ),
+        SizedBox(height: 16),
+        Center(
+          child: Text('URCLAIM USER',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+        ),
+        SizedBox(height: 22),
+        InfoCard(
+          title: 'ACCOUNT',
+          message: 'Sign-in and profile settings are not connected.',
+          icon: Icons.person_outline,
+        ),
+        SizedBox(height: 12),
+        InfoCard(
+          title: 'VERSION',
+          message: 'URCLAIM LAUNCHER 1.0.0',
+          icon: Icons.info_outline,
+        ),
+      ],
+    );
+  }
+}
+
+class InfoCard extends StatelessWidget {
+  const InfoCard({
+    super.key,
+    required this.title,
+    required this.message,
+    required this.icon,
+  });
+
+  final String title;
+  final String message;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: panelColor,
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: accentColor, size: 28),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 6),
+                  Text(message, style: const TextStyle(color: Colors.white70)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
