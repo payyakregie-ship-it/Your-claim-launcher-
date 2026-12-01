@@ -517,6 +517,36 @@ class HomePage extends StatelessWidget {
   static const String _youtubeChannelUrl =
       'https://youtube.com/@urclaim222?si=HHZfResOKKeLjH38';
 
+  static const String _discordInviteUrl =
+      'https://discord.gg/CdQgfYGMj';
+
+  Future<void> _openDiscord(BuildContext context) async {
+    try {
+      final bool opened = await _channel.invokeMethod<bool>(
+            'openExternalUrl',
+            {'url': _discordInviteUrl},
+          ) ??
+          false;
+      if (!opened && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open the URCLAIM Discord invite.')),
+        );
+      }
+    } on PlatformException catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.message ?? 'Could not open Discord.')),
+        );
+      }
+    } on MissingPluginException {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Discord link integration is unavailable.')),
+        );
+      }
+    }
+  }
+
   Future<void> _openYoutubeChannel(BuildContext context) async {
     try {
       final bool opened = await _channel.invokeMethod<bool>(
@@ -798,10 +828,19 @@ class HomePage extends StatelessWidget {
           icon: Icons.info_outline,
         ),
         const SizedBox(height: 12),
-        const InfoCard(
-          title: 'MODS NOT WORKING?',
-          message: 'If your mods break or stop working, visit the URCLAIM Discord for help. Discord invite link coming soon.',
-          icon: Icons.discord,
+        Card(
+          color: panelColor,
+          child: ListTile(
+            leading: const Icon(Icons.discord, color: accentColor, size: 32),
+            title: const Text('MODS NOT WORKING?',
+                style: TextStyle(fontWeight: FontWeight.bold)),
+            subtitle: const Text(
+              'Join the URCLAIM Discord server for help and support.',
+              style: TextStyle(color: Colors.white70),
+            ),
+            trailing: const Icon(Icons.open_in_new),
+            onTap: () => _openDiscord(context),
+          ),
         ),
       ],
     );
