@@ -44,14 +44,13 @@ jobs:
                   super.configureFlutterEngine(flutterEngine)
                   MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "urclaim_launcher/apps")
                       .setMethodCallHandler { call, result ->
-                          val targetPackage = call.argument<String>("packageName")
-                          if (targetPackage.isNullOrBlank()) {
-                              result.error("INVALID_PACKAGE", "Package name is required.", null)
-                              return@setMethodCallHandler
-                          }
-
                           when (call.method) {
                               "isAppInstalled" -> {
+                                  val targetPackage = call.argument<String>("packageName")
+                                  if (targetPackage.isNullOrBlank()) {
+                                      result.error("INVALID_PACKAGE", "Package name is required.", null)
+                                      return@setMethodCallHandler
+                                  }
                                   val installed = try {
                                       packageManager.getPackageInfo(targetPackage, 0)
                                       true
@@ -61,6 +60,11 @@ jobs:
                                   result.success(installed)
                               }
                               "launchApp" -> {
+                                  val targetPackage = call.argument<String>("packageName")
+                                  if (targetPackage.isNullOrBlank()) {
+                                      result.error("INVALID_PACKAGE", "Package name is required.", null)
+                                      return@setMethodCallHandler
+                                  }
                                   val launchIntent = packageManager.getLaunchIntentForPackage(targetPackage)
                                   if (launchIntent == null) {
                                       result.success(false)
