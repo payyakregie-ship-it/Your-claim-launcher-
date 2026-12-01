@@ -1,0 +1,91 @@
+name: Build URCLAIM Launcher APK
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android project
+        run: flutter create . --platforms=android --org com.urclaim --project-name urclaim_launcher
+
+      - name: Install URCLAIM app source
+        run: |
+          mkdir -p lib android/app/src/main/kotlin/com/urclaim/urclaim_launcher
+          cp main.dart lib/main.dart
+          cp AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+          cat > android/app/src/main/kotlin/com/urclaim/urclaim_launcher/MainActivity.kt <<'EOF'
+          package com.urclaim.urclaim_launcher
+
+          import android.content.pm.PackageManager
+          import io.flutter.embedding.android.FlutterActivity
+          import io.flutter.embedding.engine.FlutterEngine
+          import io.flutter.plugin.common.MethodChannel
+
+          class MainActivity : FlutterActivity() {
+              override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+                  super.configureFlutterEngine(flutterEngine)
+                  MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "urclaim_launcher/apps")
+                      .setMethodCallHandler { call, result ->
+                          val targetPackage = call.argument<String>("packageName")
+                          if (targetPackage.isNullOrBlank()) {
+                              result.error("INVALID_PACKAGE", "Package name is required.", null)
+                              return@setMethodCallHandler
+                          }
+
+                          when (call.method) {
+                              "isAppInstalled" -> {
+                                  val installed = try {
+                                      packageManager.getPackageInfo(targetPackage, 0)
+                                      true
+                                  } catch (_: PackageManager.NameNotFoundException) {
+                                      false
+                                  }
+                                  result.success(installed)
+                              }
+                              "launchApp" -> {
+                                  val launchIntent = packageManager.getLaunchIntentForPackage(targetPackage)
+                                  if (launchIntent == null) {
+                                      result.success(false)
+                                  } else {
+                                      startActivity(launchIntent)
+                                      result.success(true)
+                                  }
+                              }
+                              else -> result.notImplemented()
+                          }
+                      }
+              }
+          }
+          EOF
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze project
+        run: flutter analyze --no-fatal-infos
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: urclaim-launcher-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
