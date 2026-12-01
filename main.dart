@@ -701,7 +701,7 @@ class AccountPage extends StatelessWidget {
         SizedBox(height: 12),
         InfoCard(
           title: 'VERSION',
-          message: 'URCLAIM LAUNCHER 1.2.0',
+          message: 'URCLAIM LAUNCHER 1.3.0',
           icon: Icons.info_outline,
         ),
       ],
