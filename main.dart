@@ -1091,31 +1091,212 @@ class AccountPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.all(16),
-      children: const [
-        CircleAvatar(
-          radius: 38,
-          backgroundColor: accentColor,
-          child: Icon(Icons.person, size: 42, color: Colors.white),
+      padding: const EdgeInsets.all(20),
+      children: [
+        const SizedBox(height: 18),
+        const Center(
+          child: CircleAvatar(
+            radius: 44,
+            backgroundColor: accentColor,
+            child: Icon(Icons.person, size: 48, color: Colors.white),
+          ),
         ),
-        SizedBox(height: 16),
-        Center(
-          child: Text('URCLAIM USER',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 16),
+        const Center(
+          child: Text('URCLAIM ACCOUNT',
+              style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
         ),
-        SizedBox(height: 22),
-        InfoCard(
-          title: 'ACCOUNT',
-          message: 'Sign-in and profile settings are not connected.',
-          icon: Icons.person_outline,
+        const SizedBox(height: 8),
+        const Center(
+          child: Text('Sign in or create your URCLAIM account',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white70)),
         ),
-        SizedBox(height: 12),
-        InfoCard(
+        const SizedBox(height: 28),
+        _accountButton(
+          context,
+          title: 'REGISTER',
+          subtitle: 'Create a new account',
+          icon: Icons.person_add_alt_1,
+          onTap: () => Navigator.push(context,
+              MaterialPageRoute(builder: (_) => const AccountFormPage(register: true))),
+        ),
+        const SizedBox(height: 14),
+        _accountButton(
+          context,
+          title: 'LOGIN',
+          subtitle: 'I already have an account',
+          icon: Icons.login,
+          onTap: () => Navigator.push(context,
+              MaterialPageRoute(builder: (_) => const AccountFormPage(register: false))),
+        ),
+        const SizedBox(height: 24),
+        const InfoCard(
           title: 'VERSION',
-          message: 'URCLAIM LAUNCHER 1.3.0',
+          message: 'URCLAIM LAUNCHER 1.3.1',
+          icon: Icons.info_outline,
+        ),
+        const SizedBox(height: 10),
+        const InfoCard(
+          title: 'ACCOUNT SYSTEM',
+          message: 'The register and login screens are a preview. Online account creation and sign-in are not connected yet.',
           icon: Icons.info_outline,
         ),
       ],
+    );
+  }
+
+  Widget _accountButton(BuildContext context, {
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return Card(
+      color: panelColor,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        leading: Icon(icon, color: accentColor, size: 32),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
+        subtitle: Text(subtitle, style: const TextStyle(color: Colors.white70)),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: onTap,
+      ),
+    );
+  }
+}
+
+class AccountFormPage extends StatefulWidget {
+  const AccountFormPage({super.key, required this.register});
+  final bool register;
+
+  @override
+  State<AccountFormPage> createState() => _AccountFormPageState();
+}
+
+class _AccountFormPageState extends State<AccountFormPage> {
+  final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  bool _hidePassword = true;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (!_formKey.currentState!.validate()) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(widget.register
+          ? 'Registration preview complete. Online account creation is not connected.'
+          : 'Login preview complete. Online sign-in is not connected.')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isRegister = widget.register;
+    return Scaffold(
+      appBar: AppBar(title: Text(isRegister ? 'REGISTER' : 'LOGIN')),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(22),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Icon(Icons.extension, color: accentColor, size: 62),
+                  const SizedBox(height: 12),
+                  Text(isRegister ? 'CREATE ACCOUNT' : 'WELCOME BACK',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 8),
+                  Text(isRegister ? 'Join the URCLAIM community' : 'Log in to URCLAIM',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white70)),
+                  const SizedBox(height: 26),
+                  TextFormField(
+                    controller: _nameController,
+                    textInputAction: isRegister ? TextInputAction.next : TextInputAction.next,
+                    decoration: const InputDecoration(
+                      labelText: 'NAME',
+                      prefixIcon: Icon(Icons.person_outline),
+                    ),
+                    validator: (value) => (value == null || value.trim().isEmpty)
+                        ? 'Enter your name'
+                        : null,
+                  ),
+                  if (isRegister) ...[
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: _emailController,
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(
+                        labelText: 'EMAIL',
+                        prefixIcon: Icon(Icons.email_outlined),
+                      ),
+                      validator: (value) {
+                        final email = value?.trim() ?? '';
+                        if (email.isEmpty || !email.contains('@') || !email.contains('.')) {
+                          return 'Enter a valid email address';
+                        }
+                        return null;
+                      },
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _passwordController,
+                    obscureText: _hidePassword,
+                    decoration: InputDecoration(
+                      labelText: 'PASSWORD',
+                      prefixIcon: const Icon(Icons.lock_outline),
+                      suffixIcon: IconButton(
+                        onPressed: () => setState(() => _hidePassword = !_hidePassword),
+                        icon: Icon(_hidePassword ? Icons.visibility : Icons.visibility_off),
+                      ),
+                    ),
+                    validator: (value) {
+                      if (value == null || value.length < 6) {
+                        return 'Password must be at least 6 characters';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 22),
+                  SizedBox(
+                    height: 54,
+                    child: ElevatedButton(
+                      onPressed: _submit,
+                      child: Text(isRegister ? 'CREATE ACCOUNT' : 'LOGIN',
+                          style: const TextStyle(fontWeight: FontWeight.w900)),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('BACK TO ACCOUNT'),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Preview only: do not enter a password you use elsewhere. Real secure account storage is not connected.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white54, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
