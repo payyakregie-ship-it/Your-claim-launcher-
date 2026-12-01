@@ -341,6 +341,79 @@ class HomePage extends StatelessWidget {
     }
   }
 
+  Future<void> _launchGeometryDashWithMods(BuildContext context) async {
+    try {
+      final bool gameInstalled = await _channel.invokeMethod<bool>(
+            'isAppInstalled',
+            {'packageName': 'com.robtopx.geometryjump'},
+          ) ??
+          false;
+
+      if (!context.mounted) return;
+
+      if (!gameInstalled) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('The full Geometry Dash app is not installed.'),
+          ),
+        );
+        return;
+      }
+
+      final bool geodeInstalled = await _channel.invokeMethod<bool>(
+            'isGeodeLauncherInstalled',
+          ) ??
+          false;
+
+      if (!context.mounted) return;
+
+      if (!geodeInstalled) {
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            backgroundColor: panelColor,
+            title: const Text('GEODE IS REQUIRED'),
+            content: const Text(
+              'To load mods inside the real Geometry Dash game, install the official Geode Android launcher first. URCLAIM will then open Geode, which starts your installed full game with its supported mods. Geometry Dash Lite is not supported by Geode.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('OK'),
+              ),
+            ],
+          ),
+        );
+        return;
+      }
+
+      final bool launched = await _channel.invokeMethod<bool>('launchGeode') ??
+          false;
+
+      if (!launched && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not open the Geode launcher.'),
+          ),
+        );
+      }
+    } on PlatformException catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.message ?? 'Unable to start Geode.')),
+        );
+      }
+    } on MissingPluginException {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Geode launch integration is unavailable.'),
+          ),
+        );
+      }
+    }
+  }
+
   void _showGameOptions(BuildContext context) {
     showDialog<void>(
       context: context,
@@ -355,11 +428,7 @@ class HomePage extends StatelessWidget {
               title: const Text('Geometry Dash'),
               onTap: () {
                 Navigator.pop(dialogContext);
-                _checkAndLaunch(
-                  context,
-                  'com.robtopx.geometryjump',
-                  'Geometry Dash',
-                );
+                _launchGeometryDashWithMods(context);
               },
             ),
             ListTile(
