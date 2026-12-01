@@ -414,6 +414,30 @@ class HomePage extends StatelessWidget {
     }
   }
 
+  Future<void> _openFullGameStore(BuildContext context) async {
+    try {
+      final bool opened =
+          await _channel.invokeMethod<bool>('openFullGameStore') ?? false;
+      if (!opened && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open the Google Play page.')),
+        );
+      }
+    } on PlatformException catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.message ?? 'Unable to open Google Play.')),
+        );
+      }
+    } on MissingPluginException {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Store link integration is unavailable.')),
+        );
+      }
+    }
+  }
+
   void _showGameOptions(BuildContext context) {
     showDialog<void>(
       context: context,
@@ -441,6 +465,15 @@ class HomePage extends StatelessWidget {
                   'com.robtopx.geometryjumplite',
                   'Geometry Dash Lite',
                 );
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.shopping_cart_outlined, color: accentColor),
+              title: const Text('UPGRADE TO FULL GAME'),
+              subtitle: const Text('Open the official Google Play listing'),
+              onTap: () {
+                Navigator.pop(dialogContext);
+                _openFullGameStore(context);
               },
             ),
           ],
