@@ -491,6 +491,12 @@ class HomePage extends StatelessWidget {
           message: 'GEODE IS REQUIRED FOR MODS. Install the official Geode Android launcher to load compatible mods in the full Geometry Dash game. Without Geode, mods will not load. Geometry Dash Lite is not supported.',
           icon: Icons.info_outline,
         ),
+        const SizedBox(height: 12),
+        const InfoCard(
+          title: 'MODS NOT WORKING?',
+          message: 'If your mods break or stop working, visit the URCLAIM Discord for help. Discord invite link coming soon.',
+          icon: Icons.discord,
+        ),
       ],
     );
   }
