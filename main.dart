@@ -508,6 +508,18 @@ class HomePage extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: 16),
+        SizedBox(
+          height: 54,
+          child: OutlinedButton.icon(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const VirtualDashPage()),
+            ),
+            icon: const Icon(Icons.videogame_asset, color: accentColor),
+            label: const Text('OPEN VIRTUAL GEOMETRY DASH'),
+          ),
+        ),
         const SizedBox(height: 22),
         SizedBox(
           height: 62,
@@ -531,6 +543,105 @@ class HomePage extends StatelessWidget {
           icon: Icons.discord,
         ),
       ],
+    );
+  }
+}
+
+class VirtualDashPage extends StatelessWidget {
+  const VirtualDashPage({super.key});
+
+  static const List<Map<String, String>> levels = [
+    {'name': 'First Flight', 'length': 'Tiny'},
+    {'name': 'Neon Steps', 'length': 'Short'},
+    {'name': 'Pixel Rush', 'length': 'Medium'},
+    {'name': 'Skyline Sprint', 'length': 'Long'},
+    {'name': 'Overdrive', 'length': 'XL'},
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('VIRTUAL GEOMETRY DASH')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Card(
+            color: panelColor,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('LEVEL UPDATES',
+                      style: TextStyle(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'You are viewing the latest level list available in this demo.',
+                    style: TextStyle(color: Colors.white70),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: null,
+                      icon: const Icon(Icons.check_circle_outline),
+                      label: const Text('UP TO DATE'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          const Text('LEVELS',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          ListView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            itemCount: levels.length,
+            itemBuilder: (context, index) {
+              final level = levels[index];
+              return Card(
+                color: panelColor,
+                child: ListTile(
+                  title: Text(level['name']!),
+                  trailing: Text(
+                    level['length']!,
+                    style: const TextStyle(
+                      color: accentColor,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  onTap: () => ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Playable level files have not been added yet.',
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 16),
+          Card(
+            color: panelColor,
+            child: ListTile(
+              leading: const Icon(Icons.lock_outline, color: accentColor),
+              title: const Text('CREATOR ONLY'),
+              subtitle: const Text(
+                'Level publishing will be available after secure creator sign-in is connected.',
+              ),
+              onTap: () => ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Creator sign-in is not connected yet.'),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
