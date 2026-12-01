@@ -73,6 +73,27 @@ jobs:
                                       result.success(true)
                                   }
                               }
+                              "openFullGameStore" -> {
+                                  val marketIntent = Intent(
+                                      Intent.ACTION_VIEW,
+                                      Uri.parse("market://details?id=com.robtopx.geometryjump")
+                                  )
+                                  val webIntent = Intent(
+                                      Intent.ACTION_VIEW,
+                                      Uri.parse("https://play.google.com/store/apps/details?id=com.robtopx.geometryjump")
+                                  )
+                                  try {
+                                      startActivity(marketIntent)
+                                      result.success(true)
+                                  } catch (_: Exception) {
+                                      try {
+                                          startActivity(webIntent)
+                                          result.success(true)
+                                      } catch (_: Exception) {
+                                          result.success(false)
+                                      }
+                                  }
+                              }
                               "isGeodeLauncherInstalled" -> {
                                   val installed = try {
                                       packageManager.getPackageInfo("com.geode.launcher", 0)
