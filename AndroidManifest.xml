@@ -2,7 +2,6 @@
     <queries>
         <package android:name="com.robtopx.geometryjump" />
         <package android:name="com.robtopx.geometryjumplite" />
-        <package android:name="com.geode.launcher" />
         <package android:name="com.urclaim.urclaim_loader" />
     </queries>
 
