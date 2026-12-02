@@ -1190,9 +1190,28 @@ $request
       if (textResult.isEmpty) {
         throw Exception('The AI returned an empty response. Please try again.');
       }
-      final cleaned = textResult
-          .replaceFirst(RegExp(r'^\s*```(?:json)?\s*', caseSensitive: false), '')
-          .replaceFirst(RegExp(r'\s*```\s*
+      var cleaned = textResult.trim();
+      if (cleaned.startsWith('```')) {
+        final firstLine = cleaned.indexOf('\\n');
+        if (firstLine >= 0) cleaned = cleaned.substring(firstLine + 1);
+      }
+      if (cleaned.endsWith('```')) {
+        cleaned = cleaned.substring(0, cleaned.length - 3).trim();
+      }
+      final jsonStart = cleaned.indexOf('{');
+      final jsonEnd = cleaned.lastIndexOf('}');
+      if (jsonStart < 0 || jsonEnd <= jsonStart) {
+        throw Exception('The AI response was not valid JSON. Please try again.');
+      }
+      final decoded = jsonDecode(cleaned.substring(jsonStart, jsonEnd + 1));
+      if (decoded is! Map || decoded['commands'] is! List ||
+          (decoded['commands'] as List).isEmpty ||
+          (decoded['commands'] as List).length > 10) {
+        throw Exception('The AI response did not contain a valid command list.');
+      }
+      final normalizedResult = const JsonEncoder.withIndent('  ').convert(decoded);
+      if (!mounted) return;
+      setState(() { generatedMod = normalizedResult; });
       await saveGeneratedIdea(request);
     } on FirebaseAIException catch (error) {
       if (!mounted) return;
