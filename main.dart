@@ -1,3 +1,7 @@
+import 'dart:convert';
+
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -5,8 +9,9 @@ const Color backgroundColor = Color(0xFF090909);
 const Color panelColor = Color(0xFF171717);
 const Color accentColor = Color(0xFFE50914);
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
   runApp(const UrclaimLauncherApp());
 }
 
@@ -1129,59 +1134,81 @@ class AccountPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        const SizedBox(height: 18),
-        const Center(
-          child: CircleAvatar(
-            radius: 44,
-            backgroundColor: accentColor,
-            child: Icon(Icons.person, size: 48, color: Colors.white),
-          ),
-        ),
-        const SizedBox(height: 16),
-        const Center(
-          child: Text('URCLAIM ACCOUNT',
-              style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
-        ),
-        const SizedBox(height: 8),
-        const Center(
-          child: Text('Sign in or create your URCLAIM account',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.white70)),
-        ),
-        const SizedBox(height: 28),
-        _accountButton(
-          context,
-          title: 'REGISTER',
-          subtitle: 'Create a new account',
-          icon: Icons.person_add_alt_1,
-          onTap: () => Navigator.push(context,
-              MaterialPageRoute(builder: (_) => const AccountFormPage(register: true))),
-        ),
-        const SizedBox(height: 14),
-        _accountButton(
-          context,
-          title: 'LOGIN',
-          subtitle: 'I already have an account',
-          icon: Icons.login,
-          onTap: () => Navigator.push(context,
-              MaterialPageRoute(builder: (_) => const AccountFormPage(register: false))),
-        ),
-        const SizedBox(height: 24),
-        const InfoCard(
-          title: 'VERSION',
-          message: 'URCLAIM LAUNCHER 1.3.1',
-          icon: Icons.info_outline,
-        ),
-        const SizedBox(height: 10),
-        const InfoCard(
-          title: 'ACCOUNT SYSTEM',
-          message: 'The register and login screens are a preview. Online account creation and sign-in are not connected yet.',
-          icon: Icons.info_outline,
-        ),
-      ],
+    return StreamBuilder<User?>(
+      stream: FirebaseAuth.instance.authStateChanges(),
+      builder: (context, snapshot) {
+        final user = snapshot.data;
+        return ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            const SizedBox(height: 18),
+            Center(
+              child: CircleAvatar(
+                radius: 44,
+                backgroundColor: accentColor,
+                child: const Icon(Icons.person, size: 48, color: Colors.white),
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Center(
+              child: Text('URCLAIM ACCOUNT',
+                  style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
+            ),
+            const SizedBox(height: 8),
+            Center(
+              child: Text(
+                user == null
+                    ? 'Sign in or create your URCLAIM account'
+                    : 'Signed in as ${user.displayName ?? 'URCLAIM player'}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white70),
+              ),
+            ),
+            const SizedBox(height: 28),
+            if (user == null) ...[
+              _accountButton(
+                context,
+                title: 'REGISTER',
+                subtitle: 'Create a new username account',
+                icon: Icons.person_add_alt_1,
+                onTap: () => Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => const AccountFormPage(register: true))),
+              ),
+              const SizedBox(height: 14),
+              _accountButton(
+                context,
+                title: 'LOGIN',
+                subtitle: 'I already have an account',
+                icon: Icons.login,
+                onTap: () => Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => const AccountFormPage(register: false))),
+              ),
+            ] else
+              Card(
+                color: panelColor,
+                child: ListTile(
+                  leading: const Icon(Icons.logout, color: accentColor),
+                  title: const Text('LOG OUT'),
+                  onTap: () async {
+                    await FirebaseAuth.instance.signOut();
+                  },
+                ),
+              ),
+            const SizedBox(height: 24),
+            const InfoCard(
+              title: 'VERSION',
+              message: 'URCLAIM LAUNCHER 1.3.1',
+              icon: Icons.info_outline,
+            ),
+            const SizedBox(height: 10),
+            const InfoCard(
+              title: 'FIREBASE ACCOUNTS',
+              message: 'Username and password sign-in is connected to Firebase Authentication. Usernames are unique. Email addresses are not requested; an internal sign-in identifier is generated from each username.',
+              icon: Icons.verified_user_outlined,
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -1218,6 +1245,15 @@ class _AccountFormPageState extends State<AccountFormPage> {
   final _nameController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _hidePassword = true;
+  bool _busy = false;
+
+  // Firebase Auth requires an email-shaped identifier. This deterministic,
+  // non-inbox identifier lets players use usernames without collecting email.
+  String _firebaseIdentifier(String username) {
+    final encoded = base64Url.encode(utf8.encode(username.trim().toLowerCase()))
+        .replaceAll('=', '');
+    return '$encoded@urclaim.invalid';
+  }
 
   @override
   void dispose() {
@@ -1226,17 +1262,61 @@ class _AccountFormPageState extends State<AccountFormPage> {
     super.dispose();
   }
 
-  void _submit() {
-    if (!_formKey.currentState!.validate()) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          widget.register
-              ? 'Account registration is not connected yet. No account was created.'
-              : 'Secure login is not connected yet. No account was signed in.',
-        ),
-      ),
-    );
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate() || _busy) return;
+    setState(() => _busy = true);
+    final username = _nameController.text.trim();
+    final identifier = _firebaseIdentifier(username);
+    try {
+      if (widget.register) {
+        final credential = await FirebaseAuth.instance.createUserWithEmailAndPassword(
+          email: identifier,
+          password: _passwordController.text,
+        );
+        await credential.user?.updateDisplayName(username);
+      } else {
+        await FirebaseAuth.instance.signInWithEmailAndPassword(
+          email: identifier,
+          password: _passwordController.text,
+        );
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(widget.register
+            ? 'Account created! You are now signed in.'
+            : 'Login successful. Welcome back!')),
+      );
+      Navigator.pop(context);
+    } on FirebaseAuthException catch (error) {
+      if (!mounted) return;
+      String message;
+      switch (error.code) {
+        case 'email-already-in-use':
+          message = 'That username is already taken. Please choose another.';
+          break;
+        case 'invalid-credential':
+        case 'wrong-password':
+        case 'user-not-found':
+          message = 'Username or password is incorrect.';
+          break;
+        case 'weak-password':
+          message = 'Choose a stronger password with at least 6 characters.';
+          break;
+        case 'operation-not-allowed':
+          message = 'Firebase setup needed: enable Email/Password in Authentication sign-in providers.';
+          break;
+        default:
+          message = error.message ?? 'Firebase sign-in failed. Please try again.';
+      }
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not connect to Firebase: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
@@ -1265,14 +1345,19 @@ class _AccountFormPageState extends State<AccountFormPage> {
                   const SizedBox(height: 26),
                   TextFormField(
                     controller: _nameController,
-                    textInputAction: isRegister ? TextInputAction.next : TextInputAction.next,
+                    textInputAction: TextInputAction.next,
                     decoration: const InputDecoration(
-                      labelText: 'NAME',
+                      labelText: 'USERNAME',
                       prefixIcon: Icon(Icons.person_outline),
                     ),
-                    validator: (value) => (value == null || value.trim().isEmpty)
-                        ? 'Enter your name'
-                        : null,
+                    validator: (value) {
+                      final name = value?.trim() ?? '';
+                      if (name.length < 3 || name.length > 24) {
+                        return 'Username must be 3–24 characters';
+                      }
+                      if (name.contains('@')) return 'Please enter a username, not an email';
+                      return null;
+                    },
                   ),
                   const SizedBox(height: 14),
                   TextFormField(
@@ -1297,19 +1382,24 @@ class _AccountFormPageState extends State<AccountFormPage> {
                   SizedBox(
                     height: 54,
                     child: ElevatedButton(
-                      onPressed: _submit,
-                      child: Text(isRegister ? 'CREATE ACCOUNT' : 'LOGIN',
-                          style: const TextStyle(fontWeight: FontWeight.w900)),
+                      onPressed: _busy ? null : _submit,
+                      child: _busy
+                          ? const SizedBox(
+                              height: 22, width: 22,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(isRegister ? 'CREATE ACCOUNT' : 'LOGIN',
+                              style: const TextStyle(fontWeight: FontWeight.w900)),
                     ),
                   ),
                   const SizedBox(height: 12),
                   TextButton(
-                    onPressed: () => Navigator.pop(context),
+                    onPressed: _busy ? null : () => Navigator.pop(context),
                     child: const Text('BACK TO ACCOUNT'),
                   ),
                   const SizedBox(height: 8),
                   const Text(
-                    'Preview only: do not enter a password you use elsewhere. Real secure account storage is not connected.',
+                    'No email address is required. Use a unique username and a password you do not reuse elsewhere.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.white54, fontSize: 12),
                   ),
