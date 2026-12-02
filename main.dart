@@ -255,13 +255,14 @@ class _DashboardPageState extends State<DashboardPage> {
     ModStorePage(),
     AiCreatorPage(),
     MyModsPage(),
+    LoaderPage(),
     ExportPage(),
     CommunityPage(),
     AccountPage(),
   ];
 
   final List<String> titles = const [
-    'Home', 'Mod Store', 'AI Creator', 'My Mods', 'Export', 'Community', 'Account'
+    'Home', 'Mod Store', 'AI Creator', 'My Mods', 'Loader', 'Export', 'Community', 'Account'
   ];
 
   Future<bool> _confirmExit() async {
@@ -328,12 +329,105 @@ class _DashboardPageState extends State<DashboardPage> {
             NavigationDestination(icon: Icon(Icons.storefront_outlined), label: 'Store'),
             NavigationDestination(icon: Icon(Icons.auto_awesome), label: 'AI'),
             NavigationDestination(icon: Icon(Icons.extension_outlined), label: 'My Mods'),
+            NavigationDestination(icon: Icon(Icons.memory_outlined), label: 'Loader'),
             NavigationDestination(icon: Icon(Icons.file_download_outlined), label: 'Export'),
             NavigationDestination(icon: Icon(Icons.people_outline), label: 'Community'),
             NavigationDestination(icon: Icon(Icons.person_outline), label: 'Account'),
           ],
         ),
       ),
+    );
+  }
+}
+
+class LoaderPage extends StatelessWidget {
+  const LoaderPage({super.key});
+
+  static const MethodChannel _channel = MethodChannel('urclaim_launcher/apps');
+  static const String _loaderPackage = 'com.urclaim.urclaim_loader';
+
+  Future<void> _openLoader(BuildContext context) async {
+    try {
+      final installed = await _channel.invokeMethod<bool>(
+            'isAppInstalled',
+            {'packageName': _loaderPackage},
+          ) ??
+          false;
+      if (!context.mounted) return;
+
+      if (!installed) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('URCLAIM Loader is not installed yet. Install its APK from the Loader GitHub Actions artifact.'),
+          ),
+        );
+        return;
+      }
+
+      final opened = await _channel.invokeMethod<bool>(
+            'launchApp',
+            {'packageName': _loaderPackage},
+          ) ??
+          false;
+      if (!opened && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open URCLAIM Loader.')),
+        );
+      }
+    } on PlatformException catch (error) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.message ?? 'Could not open URCLAIM Loader.')),
+        );
+      }
+    } on MissingPluginException {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Android app-launch integration is unavailable.')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            color: panelColor,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: accentColor.withValues(alpha: 0.5)),
+          ),
+          child: const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.memory, color: accentColor, size: 42),
+              SizedBox(height: 12),
+              Text('URCLAIM LOADER', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+              SizedBox(height: 8),
+              Text('The separate mod manager for URCLAIM Launcher.', style: TextStyle(color: Colors.white70)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        SizedBox(
+          height: 54,
+          child: ElevatedButton.icon(
+            onPressed: () => _openLoader(context),
+            icon: const Icon(Icons.open_in_new),
+            label: const Text('OPEN URCLAIM LOADER'),
+          ),
+        ),
+        const SizedBox(height: 12),
+        const InfoCard(
+          title: 'LOADER CONNECTION',
+          message: 'URCLAIM Launcher now checks for the URCLAIM Loader app and opens it. The Loader preview currently imports and inspects .yourclaim packages; native in-game mod execution and automatic package sharing are not implemented yet.',
+          icon: Icons.link,
+        ),
+      ],
     );
   }
 }
@@ -551,31 +645,28 @@ class HomePage extends StatelessWidget {
           false;
 
       if (!context.mounted) return;
-
       if (!gameInstalled) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('The full Geometry Dash app is not installed.'),
-          ),
+          const SnackBar(content: Text('The full Geometry Dash app is not installed.')),
         );
         return;
       }
 
-      final bool geodeInstalled = await _channel.invokeMethod<bool>(
-            'isGeodeLauncherInstalled',
+      final bool loaderInstalled = await _channel.invokeMethod<bool>(
+            'isAppInstalled',
+            {'packageName': 'com.urclaim.urclaim_loader'},
           ) ??
           false;
 
       if (!context.mounted) return;
-
-      if (!geodeInstalled) {
+      if (!loaderInstalled) {
         await showDialog<void>(
           context: context,
           builder: (dialogContext) => AlertDialog(
             backgroundColor: panelColor,
-            title: const Text('GEODE IS REQUIRED'),
+            title: const Text('URCLAIM LOADER REQUIRED'),
             content: const Text(
-              'To load mods inside the real Geometry Dash game, install the official Geode Android launcher first. URCLAIM will then open Geode, which starts your installed full game with its supported mods. Geometry Dash Lite is not supported by Geode.',
+              'Install the separate URCLAIM Loader app first. The Loader is being developed as URCLAIM’s own mod manager. Its current preview can inspect .yourclaim packages; in-game mod execution is still under development.',
             ),
             actions: [
               TextButton(
@@ -588,28 +679,27 @@ class HomePage extends StatelessWidget {
         return;
       }
 
-      final bool launched = await _channel.invokeMethod<bool>('launchGeode') ??
+      final bool launched = await _channel.invokeMethod<bool>(
+            'launchApp',
+            {'packageName': 'com.urclaim.urclaim_loader'},
+          ) ??
           false;
 
       if (!launched && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not open the Geode launcher.'),
-          ),
+          const SnackBar(content: Text('Could not open URCLAIM Loader.')),
         );
       }
     } on PlatformException catch (error) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.message ?? 'Unable to start Geode.')),
+          SnackBar(content: Text(error.message ?? 'Unable to open URCLAIM Loader.')),
         );
       }
     } on MissingPluginException {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Geode launch integration is unavailable.'),
-          ),
+          const SnackBar(content: Text('Android app-launch integration is unavailable.')),
         );
       }
     }
