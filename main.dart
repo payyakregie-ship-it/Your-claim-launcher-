@@ -200,7 +200,7 @@ class WelcomePage extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               const Text(
-                'GEODE ALTERNATIVE',
+                'URCLAIM MOD PLATFORM',
                 style: TextStyle(
                   color: accentColor,
                   fontSize: 17,
@@ -262,7 +262,7 @@ class _DashboardPageState extends State<DashboardPage> {
   ];
 
   final List<String> titles = const [
-    'Home', 'Mod Store', 'AI Creator', 'My Mods', 'Loader', 'Export', 'Community', 'Account'
+    'Home', 'Mod Store', 'AI Creator', 'My Mods', 'Mod Loader', 'Export', 'Community', 'Account'
   ];
 
   Future<bool> _confirmExit() async {
@@ -329,7 +329,7 @@ class _DashboardPageState extends State<DashboardPage> {
             NavigationDestination(icon: Icon(Icons.storefront_outlined), label: 'Store'),
             NavigationDestination(icon: Icon(Icons.auto_awesome), label: 'AI'),
             NavigationDestination(icon: Icon(Icons.extension_outlined), label: 'My Mods'),
-            NavigationDestination(icon: Icon(Icons.memory_outlined), label: 'Loader'),
+            NavigationDestination(icon: Icon(Icons.memory_outlined), label: 'Mod Loader'),
             NavigationDestination(icon: Icon(Icons.file_download_outlined), label: 'Export'),
             NavigationDestination(icon: Icon(Icons.people_outline), label: 'Community'),
             NavigationDestination(icon: Icon(Icons.person_outline), label: 'Account'),
@@ -637,72 +637,13 @@ class HomePage extends StatelessWidget {
   }
 
   Future<void> _launchGeometryDashWithMods(BuildContext context) async {
-    try {
-      final bool gameInstalled = await _channel.invokeMethod<bool>(
-            'isAppInstalled',
-            {'packageName': 'com.robtopx.geometryjump'},
-          ) ??
-          false;
-
-      if (!context.mounted) return;
-      if (!gameInstalled) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('The full Geometry Dash app is not installed.')),
-        );
-        return;
-      }
-
-      final bool loaderInstalled = await _channel.invokeMethod<bool>(
-            'isAppInstalled',
-            {'packageName': 'com.urclaim.urclaim_loader'},
-          ) ??
-          false;
-
-      if (!context.mounted) return;
-      if (!loaderInstalled) {
-        await showDialog<void>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            backgroundColor: panelColor,
-            title: const Text('URCLAIM LOADER REQUIRED'),
-            content: const Text(
-              'Install the separate URCLAIM Loader app first. The Loader is being developed as URCLAIM’s own mod manager. Its current preview can inspect .yourclaim packages; in-game mod execution is still under development.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext),
-                child: const Text('OK'),
-              ),
-            ],
-          ),
-        );
-        return;
-      }
-
-      final bool launched = await _channel.invokeMethod<bool>(
-            'launchApp',
-            {'packageName': 'com.urclaim.urclaim_loader'},
-          ) ??
-          false;
-
-      if (!launched && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not open URCLAIM Loader.')),
-        );
-      }
-    } on PlatformException catch (error) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.message ?? 'Unable to open URCLAIM Loader.')),
-        );
-      }
-    } on MissingPluginException {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Android app-launch integration is unavailable.')),
-        );
-      }
-    }
+    // Launch the real, installed Geometry Dash app directly.
+    // URCLAIM Loader is opened separately from the Mod Loader navigation tab.
+    await _checkAndLaunch(
+      context,
+      'com.robtopx.geometryjump',
+      'Geometry Dash',
+    );
   }
 
   Future<void> _openFullGameStore(BuildContext context) async {
@@ -834,8 +775,8 @@ class HomePage extends StatelessWidget {
         ),
         const SizedBox(height: 20),
         const InfoCard(
-          title: 'MOD LOADER STATUS',
-          message: 'GEODE IS REQUIRED FOR MODS. Install the official Geode Android launcher to load compatible mods in the full Geometry Dash game. Without Geode, mods will not load. Geometry Dash Lite is not supported.',
+          title: 'URCLAIM MOD LOADER STATUS',
+          message: 'Play Geometry Dash opens the real installed game. Use the Mod Loader tab to open the separate URCLAIM Loader app. The current Loader can inspect .yourclaim packages, but in-game mod execution is not connected yet.',
           icon: Icons.info_outline,
         ),
         const SizedBox(height: 12),
