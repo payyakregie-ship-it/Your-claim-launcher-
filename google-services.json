@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "796285151520",
+    "project_id": "urclaim-launcher",
+    "storage_bucket": "urclaim-launcher.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:796285151520:android:1a60b1e1822b0a1fe48f45",
+        "android_client_info": {
+          "package_name": "com.urclaim.urclaim_launcher"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBXMMGP4JaUPrlhZJLt6wbKBKovglOkrvg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
