@@ -27,3 +27,18 @@ The GitHub Actions workflow generates the Android project, copies the Flutter so
 - Geode Android launcher hand-off: implemented.
 - Actual mod loading: performed by the official Geode launcher/loader, not by URCLAIM itself.
 - Mod Store, AI Creator, My Mods, Community, and Account services: still require their own real catalog, backend, storage, and account integrations.
+
+ 
+## Secure Creator account setup
+
+The launcher displays the Creator account name as **URcLAiMM? CREATOR**. Creator status is read from the Firebase custom claim `urclaimRole=creator`; it is not granted by username or by a password embedded in the APK.
+
+To enable activation:
+
+1. Install Firebase CLI and sign in as the Firebase project administrator.
+2. Set a private activation secret: `firebase functions:secrets:set URCLAIM_CREATOR_SETUP_CODE`.
+3. Deploy the callable function: `firebase deploy --only functions:activateCreator`.
+4. Sign in to the intended URCLAIM account, open Account → URcLAiMM? CREATOR, and enter the private setup code.
+5. Immediately rotate or remove the setup secret after activation. Anyone who obtains the secret could otherwise activate Creator on their own signed-in account.
+
+Cloud Functions deployment may require the Firebase project to use the Blaze billing plan. The Creator screen remains inactive until the function is deployed and Firebase returns the custom claim. Do not commit the secret or place it in the APK.
