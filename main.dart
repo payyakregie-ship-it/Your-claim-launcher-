@@ -1214,7 +1214,6 @@ class YourclaimPackageService {
       ..addFile(ArchiveFile('manifest.json', manifestBytes.length, manifestBytes))
       ..addFile(ArchiveFile('README.txt', readmeBytes.length, readmeBytes));
     final bytes = ZipEncoder().encode(archive);
-    if (bytes == null) throw Exception('Could not create package archive.');
     final directory = await getApplicationDocumentsDirectory();
     final folder = Directory('${directory.path}/yourclaim_mods');
     await folder.create(recursive: true);
