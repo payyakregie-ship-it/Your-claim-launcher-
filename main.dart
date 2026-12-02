@@ -1016,6 +1016,31 @@ class _ModStorePageState extends State<ModStorePage> {
     {'name': 'Impossible Layout List', 'description': 'Level list concept'},
     {'name': 'Practice Helper', 'description': 'Practice utility concept'},
   ];
+  List<String> savedMods = [];
+  bool loadingMods = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMods();
+  }
+
+  Future<void> _loadMods() async {
+    final saved = await LocalLauncherData.readList(LocalLauncherData.modsKey);
+    if (!mounted) return;
+    setState(() { savedMods = saved; loadingMods = false; });
+  }
+
+  Future<void> _saveMod(String name) async {
+    if (savedMods.contains(name)) return;
+    final updated = [...savedMods, name];
+    await LocalLauncherData.writeList(LocalLauncherData.modsKey, updated);
+    if (!mounted) return;
+    setState(() => savedMods = updated);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$name saved to My Mods. This is a saved listing, not a Geode installation.')),
+    );
+  }
 
   @override
   void dispose() {
@@ -1038,7 +1063,7 @@ class _ModStorePageState extends State<ModStorePage> {
             controller: controller,
             onChanged: (_) => setState(() {}),
             decoration: const InputDecoration(
-              hintText: 'Search demo mod listings...',
+              hintText: 'Search mod listings...',
               prefixIcon: Icon(Icons.search),
             ),
           ),
@@ -1055,9 +1080,9 @@ class _ModStorePageState extends State<ModStorePage> {
                       leading: const Icon(Icons.extension, color: accentColor),
                       title: Text(results[index]['name']!),
                       subtitle: Text(results[index]['description']!),
-                      onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('A real mod catalog and download service have not been connected.')),
-                      ),
+                      trailing: Icon(savedMods.contains(results[index]['name']) ? Icons.check_circle : Icons.add_circle_outline,
+                          color: savedMods.contains(results[index]['name']) ? Colors.green : accentColor),
+                      onTap: () => _saveMod(results[index]['name']!),
                     ),
                   ),
                 ),
@@ -1076,7 +1101,20 @@ class AiCreatorPage extends StatefulWidget {
 
 class _AiCreatorPageState extends State<AiCreatorPage> {
   final TextEditingController controller = TextEditingController();
-  final List<String> ideas = [];
+  List<String> ideas = [];
+  bool loadingIdeas = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadIdeas();
+  }
+
+  Future<void> _loadIdeas() async {
+    final saved = await LocalLauncherData.readList(LocalLauncherData.ideasKey);
+    if (!mounted) return;
+    setState(() { ideas = saved; loadingIdeas = false; });
+  }
 
   @override
   void dispose() {
@@ -1084,15 +1122,15 @@ class _AiCreatorPageState extends State<AiCreatorPage> {
     super.dispose();
   }
 
-  void saveIdea() {
+  Future<void> saveIdea() async {
     final value = controller.text.trim();
     if (value.isEmpty) return;
-    setState(() {
-      ideas.insert(0, value);
-      controller.clear();
-    });
+    final updated = [value, ...ideas];
+    await LocalLauncherData.writeList(LocalLauncherData.ideasKey, updated);
+    if (!mounted) return;
+    setState(() { ideas = updated; controller.clear(); });
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Idea saved in this session.')),
+      const SnackBar(content: Text('Idea saved on this device.')),
     );
   }
 
@@ -1104,7 +1142,7 @@ class _AiCreatorPageState extends State<AiCreatorPage> {
         const Text('AI MOD CREATOR',
             style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
-        const Text('Write down your mod idea. An AI generation service is not connected yet.',
+        const Text('Save and organize mod ideas on this device. Automatic AI code generation is not connected yet.',
             style: TextStyle(color: Colors.white70)),
         const SizedBox(height: 16),
         TextField(
@@ -1128,10 +1166,12 @@ class _AiCreatorPageState extends State<AiCreatorPage> {
         const SizedBox(height: 20),
         const Text('SAVED IDEAS',
             style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-        if (ideas.isEmpty)
+        if (loadingIdeas)
+          const LinearProgressIndicator(color: accentColor),
+        if (ideas.isEmpty && !loadingIdeas)
           const Padding(
             padding: EdgeInsets.only(top: 8),
-            child: Text('No ideas saved in this session.',
+            child: Text('No ideas saved yet.',
                 style: TextStyle(color: Colors.white60)),
           )
         else
