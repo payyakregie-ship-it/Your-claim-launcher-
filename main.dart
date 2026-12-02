@@ -931,11 +931,11 @@ class VirtualDashPage extends StatelessWidget {
               leading: const Icon(Icons.lock_outline, color: accentColor),
               title: const Text('CREATOR ONLY'),
               subtitle: const Text(
-                'Level publishing will be available after secure creator sign-in is connected.',
+                'Creator is offline. Please try again later.',
               ),
               onTap: () => ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text('Creator sign-in is not connected yet.'),
+                  content: Text('CREATOR OFFLINE — Please try again later.'),
                 ),
               ),
             ),
