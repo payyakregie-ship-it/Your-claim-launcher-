@@ -5,6 +5,7 @@ import 'package:archive/archive.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'package:firebase_ai/firebase_ai.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
@@ -21,6 +22,7 @@ class LocalLauncherData {
   static const ideasKey = 'urclaim_saved_ideas_v1';
   static const modsKey = 'urclaim_saved_mods_v1';
   static const postsKey = 'urclaim_local_posts_v1';
+  static const packagesKey = 'urclaim_package_files_v1';
 
   static Future<List<String>> readList(String key) async {
     final prefs = await SharedPreferences.getInstance();
@@ -1108,6 +1110,9 @@ class _AiCreatorPageState extends State<AiCreatorPage> {
   final TextEditingController controller = TextEditingController();
   List<String> ideas = [];
   bool loadingIdeas = true;
+  bool generating = false;
+  String generatedMod = '';
+  String? generationError;
 
   @override
   void initState() {
@@ -1133,10 +1138,96 @@ class _AiCreatorPageState extends State<AiCreatorPage> {
     final updated = [value, ...ideas];
     await LocalLauncherData.writeList(LocalLauncherData.ideasKey, updated);
     if (!mounted) return;
-    setState(() { ideas = updated; controller.clear(); });
+    setState(() { ideas = updated; });
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Idea saved on this device.')),
     );
+  }
+
+  Future<void> generateMod() async {
+    final request = controller.text.trim();
+    if (request.isEmpty || generating) return;
+    if (request.length > 3000) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please keep your mod description under 3,000 characters.')),
+      );
+      return;
+    }
+    setState(() {
+      generating = true;
+      generatedMod = '';
+      generationError = null;
+    });
+    try {
+      final model = FirebaseAI.googleAI().generativeModel(
+        model: 'gemini-2.5-flash',
+      );
+      final prompt = '''
+You are the URCLAIM mod development assistant.
+Create a detailed, beginner-friendly proposed mod implementation from the user's request.
+Return:
+1. A short mod title.
+2. A clear feature list.
+3. A Dart source-code proposal in a fenced dart code block.
+4. Setup and testing notes.
+Be honest about APIs that do not exist. URCLAIM currently has no executable mod runtime or published mod SDK, so do not claim that generated code can currently run in Geometry Dash. Do not invent real URCLAIM APIs. Keep code safe and self-contained, and do not generate code that steals data, bypasses security, harms devices, or accesses accounts without permission.
+User's mod request:
+$request
+''';
+      final response = await model.generateContent([Content.text(prompt)]);
+      final textResult = response.text?.trim() ?? '';
+      if (textResult.isEmpty) {
+        throw Exception('The AI returned an empty response. Please try again.');
+      }
+      if (!mounted) return;
+      setState(() { generatedMod = textResult; });
+      await saveGeneratedIdea(request);
+    } on FirebaseAIException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        generationError = error.message;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        generationError = error.toString();
+      });
+    } finally {
+      if (mounted) setState(() { generating = false; });
+    }
+  }
+
+  Future<void> saveGeneratedIdea(String request) async {
+    if (ideas.contains(request)) return;
+    final updated = [request, ...ideas];
+    await LocalLauncherData.writeList(LocalLauncherData.ideasKey, updated);
+    if (mounted) setState(() { ideas = updated; });
+  }
+
+  Future<void> saveGeneratedPackage() async {
+    if (generatedMod.isEmpty) return;
+    try {
+      final name = 'AI_Mod_${DateTime.now().millisecondsSinceEpoch}';
+      final file = await YourclaimPackageService.createPackage(
+        name: name,
+        description: controller.text.trim(),
+        generatedSource: generatedMod,
+      );
+      final prefs = await SharedPreferences.getInstance();
+      final paths = prefs.getStringList(LocalLauncherData.packagesKey) ?? <String>[];
+      await prefs.setStringList(LocalLauncherData.packagesKey, [...paths, file.path]);
+      final mods = await LocalLauncherData.readList(LocalLauncherData.modsKey);
+      await LocalLauncherData.writeList(LocalLauncherData.modsKey, [...mods, name]);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Saved ${file.uri.pathSegments.last} to My Mods.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not save package: $error')),
+      );
+    }
   }
 
   @override
@@ -1147,27 +1238,74 @@ class _AiCreatorPageState extends State<AiCreatorPage> {
         const Text('AI MOD CREATOR',
             style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
-        const Text('Save and organize mod ideas on this device. Automatic AI code generation is not connected yet.',
-            style: TextStyle(color: Colors.white70)),
+        const Text(
+          'Describe a mod and Gemini will generate a design, feature list and Dart source proposal.',
+          style: TextStyle(color: Colors.white70),
+        ),
         const SizedBox(height: 16),
         TextField(
           controller: controller,
           minLines: 4,
           maxLines: 6,
+          maxLength: 3000,
           decoration: const InputDecoration(
-            hintText: 'Describe your mod idea...',
+            hintText: 'Describe the mod you want to create...',
             alignLabelWithHint: true,
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         SizedBox(
           width: double.infinity,
           child: ElevatedButton.icon(
-            onPressed: saveIdea,
-            icon: const Icon(Icons.save_outlined),
-            label: const Text('SAVE IDEA'),
+            onPressed: generating ? null : generateMod,
+            icon: generating
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.auto_awesome),
+            label: Text(generating ? 'GENERATING...' : 'GENERATE WITH AI'),
           ),
         ),
+        if (generationError != null) ...[
+          const SizedBox(height: 12),
+          Card(
+            color: panelColor,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(
+                'AI connection error: $generationError\n\nCheck that Firebase AI Logic is enabled for the URCLAIM Firebase project and try again.',
+                style: const TextStyle(color: Colors.orangeAccent),
+              ),
+            ),
+          ),
+        ],
+        if (generatedMod.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          const Text('AI GENERATED MOD',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: panelColor,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: SelectableText(generatedMod),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: saveGeneratedPackage,
+              icon: const Icon(Icons.inventory_2_outlined),
+              label: const Text('SAVE AS .YOURCLAIM'),
+            ),
+          ),
+          const InfoCard(
+            title: 'SOURCE PACKAGE ONLY',
+            message: 'The AI output is saved inside a .yourclaim package. URCLAIM does not yet have a runtime to execute generated mod code in Geometry Dash.',
+            icon: Icons.info_outline,
+          ),
+        ],
         const SizedBox(height: 20),
         const Text('SAVED IDEAS',
             style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
@@ -1197,14 +1335,14 @@ class YourclaimPackageService {
   static const formatId = 'yourclaim.mod';
   static const version = 1;
 
-  static Future<File> createPackage({required String name, required String description}) async {
+  static Future<File> createPackage({required String name, required String description, String? generatedSource}) async {
     final safeName = name.trim().replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
     if (safeName.isEmpty) throw Exception('Enter a valid mod name.');
     final manifest = <String, dynamic>{
       'format': formatId, 'formatVersion': version, 'name': name.trim(),
       'id': safeName.toLowerCase(), 'version': '1.0.0',
       'description': description.trim(), 'createdAt': DateTime.now().toUtc().toIso8601String(),
-      'runtime': 'urclaim', 'entrypoint': null, 'status': 'package-only',
+      'runtime': 'urclaim', 'entrypoint': generatedSource == null ? null : 'AI_GENERATED_SOURCE.md',\n      'status': generatedSource == null ? 'package-only' : 'ai-generated-source',
     };
     final manifestBytes = utf8.encode(const JsonEncoder.withIndent('  ').convert(manifest));
     final readmeBytes = utf8.encode('URCLAIM mod package\n\n${name.trim()}\n${description.trim()}\n\n'
@@ -1213,7 +1351,7 @@ class YourclaimPackageService {
     final archive = Archive()
       ..addFile(ArchiveFile('manifest.json', manifestBytes.length, manifestBytes))
       ..addFile(ArchiveFile('README.txt', readmeBytes.length, readmeBytes));
-    final bytes = ZipEncoder().encode(archive);
+    if (generatedSource != null && generatedSource.trim().isNotEmpty) {\n      final sourceBytes = utf8.encode(generatedSource);\n      archive.addFile(ArchiveFile('AI_GENERATED_SOURCE.md', sourceBytes.length, sourceBytes));\n    }\n    final bytes = ZipEncoder().encode(archive);
     final directory = await getApplicationDocumentsDirectory();
     final folder = Directory('${directory.path}/yourclaim_mods');
     await folder.create(recursive: true);
