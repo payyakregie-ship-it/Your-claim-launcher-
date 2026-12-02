@@ -4,10 +4,30 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 const Color backgroundColor = Color(0xFF090909);
 const Color panelColor = Color(0xFF171717);
 const Color accentColor = Color(0xFFE50914);
+
+class LocalLauncherData {
+  static const coinsKey = 'urclaim_coins_v1';
+  static const rewardKey = 'urclaim_reward_claimed_v1';
+  static const ideasKey = 'urclaim_saved_ideas_v1';
+  static const modsKey = 'urclaim_saved_mods_v1';
+  static const postsKey = 'urclaim_local_posts_v1';
+
+  static Future<List<String>> readList(String key) async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getStringList(key) ?? <String>[];
+  }
+
+  static Future<void> writeList(String key, List<String> value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(key, value);
+  }
+}
+
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -318,15 +338,45 @@ class CoinCurrencyPage extends StatefulWidget {
 
 class _CoinCurrencyPageState extends State<CoinCurrencyPage> {
   int coins = 0;
+  bool rewardClaimed = false;
+  bool loading = true;
   final List<String> activity = ['Welcome to Coin Currency'];
 
-  void completeDemoTest() {
+  @override
+  void initState() {
+    super.initState();
+    _loadBalance();
+  }
+
+  Future<void> _loadBalance() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
-      coins += 5;
-      activity.insert(0, '+5 coins • Demo mod test completed');
+      coins = prefs.getInt(LocalLauncherData.coinsKey) ?? 0;
+      rewardClaimed = prefs.getBool(LocalLauncherData.rewardKey) ?? false;
+      loading = false;
+    });
+  }
+
+  Future<void> completeDemoTest() async {
+    if (rewardClaimed) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('This one-time local test reward was already claimed.')),
+      );
+      return;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    final updated = coins + 5;
+    await prefs.setInt(LocalLauncherData.coinsKey, updated);
+    await prefs.setBool(LocalLauncherData.rewardKey, true);
+    if (!mounted) return;
+    setState(() {
+      coins = updated;
+      rewardClaimed = true;
+      activity.insert(0, '+5 coins • One-time local test reward');
     });
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('+5 demo coins added!')),
+      const SnackBar(content: Text('+5 coins saved on this device!')),
     );
   }
 
@@ -375,7 +425,7 @@ class _CoinCurrencyPageState extends State<CoinCurrencyPage> {
               const Text('YOUR COIN BALANCE',
                   style: TextStyle(color: Colors.white70, fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
-              Text('$coins',
+              Text(loading ? '…' : '$coins',
                   style: const TextStyle(
                     color: Colors.amber,
                     fontSize: 42,
@@ -394,10 +444,10 @@ class _CoinCurrencyPageState extends State<CoinCurrencyPage> {
           color: panelColor,
           child: ListTile(
             leading: const Icon(Icons.science_outlined, color: Colors.amber),
-            title: const Text('MOD TEST REWARD (DEMO)'),
-            subtitle: const Text('Try the sample test task to receive 5 demo coins.'),
-            trailing: const Icon(Icons.add_circle_outline, color: Colors.amber),
-            onTap: completeDemoTest,
+            title: const Text('ONE-TIME TEST REWARD (+5)'),
+            subtitle: Text(rewardClaimed ? 'Already claimed on this device.' : 'Tap once to test the local coin wallet.'),
+            trailing: Icon(rewardClaimed ? Icons.check_circle : Icons.add_circle_outline, color: Colors.amber),
+            onTap: loading || rewardClaimed ? null : completeDemoTest,
           ),
         ),
         const SizedBox(height: 18),
