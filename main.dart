@@ -1342,7 +1342,8 @@ class YourclaimPackageService {
       'format': formatId, 'formatVersion': version, 'name': name.trim(),
       'id': safeName.toLowerCase(), 'version': '1.0.0',
       'description': description.trim(), 'createdAt': DateTime.now().toUtc().toIso8601String(),
-      'runtime': 'urclaim', 'entrypoint': generatedSource == null ? null : 'AI_GENERATED_SOURCE.md',\n      'status': generatedSource == null ? 'package-only' : 'ai-generated-source',
+      'runtime': 'urclaim', 'entrypoint': generatedSource == null ? null : 'AI_GENERATED_SOURCE.md',
+      'status': generatedSource == null ? 'package-only' : 'ai-generated-source',
     };
     final manifestBytes = utf8.encode(const JsonEncoder.withIndent('  ').convert(manifest));
     final readmeBytes = utf8.encode('URCLAIM mod package\n\n${name.trim()}\n${description.trim()}\n\n'
@@ -1351,7 +1352,11 @@ class YourclaimPackageService {
     final archive = Archive()
       ..addFile(ArchiveFile('manifest.json', manifestBytes.length, manifestBytes))
       ..addFile(ArchiveFile('README.txt', readmeBytes.length, readmeBytes));
-    if (generatedSource != null && generatedSource.trim().isNotEmpty) {\n      final sourceBytes = utf8.encode(generatedSource);\n      archive.addFile(ArchiveFile('AI_GENERATED_SOURCE.md', sourceBytes.length, sourceBytes));\n    }\n    final bytes = ZipEncoder().encode(archive);
+    if (generatedSource != null && generatedSource.trim().isNotEmpty) {
+      final sourceBytes = utf8.encode(generatedSource);
+      archive.addFile(ArchiveFile('AI_GENERATED_SOURCE.md', sourceBytes.length, sourceBytes));
+    }
+    final bytes = ZipEncoder().encode(archive);
     final directory = await getApplicationDocumentsDirectory();
     final folder = Directory('${directory.path}/yourclaim_mods');
     await folder.create(recursive: true);
