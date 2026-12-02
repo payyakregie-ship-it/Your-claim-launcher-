@@ -1190,8 +1190,1678 @@ $request
       if (textResult.isEmpty) {
         throw Exception('The AI returned an empty response. Please try again.');
       }
+      final cleaned = textResult
+          .replaceFirst(RegExp(r'^\s*```(?:json)?\s*', caseSensitive: false), '')
+          .replaceFirst(RegExp(r'\s*```\s*
+      await saveGeneratedIdea(request);
+    } on FirebaseAIException catch (error) {
       if (!mounted) return;
-      setState(() { generatedMod = textResult; });
+      setState(() {
+        final raw = error.message;
+        generationError = raw.contains('genai-config-not-found')
+            ? 'Firebase AI Logic is not fully configured. In Firebase Console, open AI Logic, finish Get started, select Gemini Developer API, and enable the service for this project. Then restart the app.'
+            : raw;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        generationError = error.toString();
+      });
+    } finally {
+      if (mounted) setState(() { generating = false; });
+    }
+  }
+
+  Future<void> saveGeneratedIdea(String request) async {
+    if (ideas.contains(request)) return;
+    final updated = [request, ...ideas];
+    await LocalLauncherData.writeList(LocalLauncherData.ideasKey, updated);
+    if (mounted) setState(() { ideas = updated; });
+  }
+
+  Future<void> saveGeneratedPackage() async {
+    if (generatedMod.isEmpty) return;
+    try {
+      final name = 'AI_Mod_${DateTime.now().millisecondsSinceEpoch}';
+      final file = await YourclaimPackageService.createPackage(
+        name: name,
+        description: controller.text.trim(),
+        generatedSource: generatedMod,
+      );
+      final prefs = await SharedPreferences.getInstance();
+      final paths = prefs.getStringList(LocalLauncherData.packagesKey) ?? <String>[];
+      await prefs.setStringList(LocalLauncherData.packagesKey, [...paths, file.path]);
+      final mods = await LocalLauncherData.readList(LocalLauncherData.modsKey);
+      await LocalLauncherData.writeList(LocalLauncherData.modsKey, [...mods, name]);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Saved ${file.uri.pathSegments.last} to My Mods.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not save package: $error')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text('AI MOD CREATOR',
+            style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        const Text(
+          'Describe a mod and Gemini will generate safe URCLAIM commands that can run in the launcher.',
+          style: TextStyle(color: Colors.white70),
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          controller: controller,
+          minLines: 4,
+          maxLines: 6,
+          maxLength: 3000,
+          decoration: const InputDecoration(
+            hintText: 'Describe the mod you want to create...',
+            alignLabelWithHint: true,
+          ),
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton.icon(
+            onPressed: generating ? null : generateMod,
+            icon: generating
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.auto_awesome),
+            label: Text(generating ? 'GENERATING...' : 'GENERATE WITH AI'),
+          ),
+        ),
+        if (generationError != null) ...[
+          const SizedBox(height: 12),
+          Card(
+            color: panelColor,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(
+                'AI connection error: $generationError\n\nCheck that Firebase AI Logic is enabled for the URCLAIM Firebase project and try again.',
+                style: const TextStyle(color: Colors.orangeAccent),
+              ),
+            ),
+          ),
+        ],
+        if (generatedMod.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          const Text('AI GENERATED MOD',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: panelColor,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: SelectableText(generatedMod),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: saveGeneratedPackage,
+              icon: const Icon(Icons.inventory_2_outlined),
+              label: const Text('SAVE AS .YOURCLAIM'),
+            ),
+          ),
+          const InfoCard(
+            title: 'SOURCE PACKAGE ONLY',
+            message: 'The AI output is saved as commands.json. These allowlisted commands run in URCLAIM; they do not modify Geometry Dash gameplay.',
+            icon: Icons.info_outline,
+          ),
+        ],
+        const SizedBox(height: 20),
+        const Text('SAVED IDEAS',
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+        if (loadingIdeas)
+          const LinearProgressIndicator(color: accentColor),
+        if (ideas.isEmpty && !loadingIdeas)
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text('No ideas saved yet.',
+                style: TextStyle(color: Colors.white60)),
+          )
+        else
+          ...ideas.map((idea) => Card(
+                color: panelColor,
+                child: ListTile(
+                  leading: const Icon(Icons.lightbulb_outline, color: accentColor),
+                  title: Text(idea),
+                ),
+              )),
+      ],
+    );
+  }
+}
+
+
+class YourclaimPackageService {
+  static const formatId = 'yourclaim.mod';
+  static const version = 1;
+
+  static Future<File> createPackage({required String name, required String description, String? generatedSource}) async {
+    final safeName = name.trim().replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+    if (safeName.isEmpty) throw Exception('Enter a valid mod name.');
+    final manifest = <String, dynamic>{
+      'format': formatId, 'formatVersion': version, 'name': name.trim(),
+      'id': safeName.toLowerCase(), 'version': '1.0.0',
+      'description': description.trim(), 'createdAt': DateTime.now().toUtc().toIso8601String(),
+      'runtime': 'urclaim-command-v1', 'entrypoint': generatedSource == null ? null : 'commands.json',
+      'status': generatedSource == null ? 'package-only' : 'runtime-commands',
+    };
+    final manifestBytes = utf8.encode(const JsonEncoder.withIndent('  ').convert(manifest));
+    final readmeBytes = utf8.encode('URCLAIM mod package\n\n${name.trim()}\n${description.trim()}\n\n'
+      'This package uses the URCLAIM allowlisted command runtime.\n'
+      'Commands run inside URCLAIM; they do not inject code into Geometry Dash.\n');
+    final archive = Archive()
+      ..addFile(ArchiveFile('manifest.json', manifestBytes.length, manifestBytes))
+      ..addFile(ArchiveFile('README.txt', readmeBytes.length, readmeBytes));
+    if (generatedSource != null && generatedSource.trim().isNotEmpty) {
+      final decoded = jsonDecode(generatedSource);
+      if (decoded is! Map || decoded['commands'] is! List) {
+        throw Exception('AI output is not a valid URCLAIM command document.');
+      }
+      final sourceBytes = utf8.encode(const JsonEncoder.withIndent('  ').convert(decoded));
+      archive.addFile(ArchiveFile('commands.json', sourceBytes.length, sourceBytes));
+    }
+    final bytes = ZipEncoder().encode(archive);
+    final directory = await getApplicationDocumentsDirectory();
+    final folder = Directory('${directory.path}/yourclaim_mods');
+    await folder.create(recursive: true);
+    final file = File('${folder.path}/$safeName.yourclaim');
+    await file.writeAsBytes(bytes, flush: true);
+    return file;
+  }
+
+  static Future<File> importPackage(PlatformFile picked) async {
+    final bytes = picked.bytes ?? (picked.path == null ? null : await File(picked.path!).readAsBytes());
+    if (bytes == null) throw Exception('Could not read the selected file.');
+    final archive = ZipDecoder().decodeBytes(bytes, verify: true);
+    final manifestFile = archive.files.where((f) => f.name == 'manifest.json' && f.isFile).firstOrNull;
+    if (manifestFile == null) throw Exception('This file has no URCLAIM manifest.');
+    final manifest = jsonDecode(utf8.decode(manifestFile.content as List<int>));
+    if (manifest is! Map || manifest['format'] != formatId ||
+        manifest['formatVersion'] != version ||
+        !['urclaim', 'urclaim-command-v1'].contains(manifest['runtime'])) {
+      throw Exception('Unsupported or invalid .yourclaim package.');
+    }
+    final fileName = (picked.name.toLowerCase().endsWith('.yourclaim') ? picked.name : '${picked.name}.yourclaim')
+      .replaceAll(RegExp(r'[^A-Za-z0-9_.-]'), '_');
+    final directory = await getApplicationDocumentsDirectory();
+    final folder = Directory('${directory.path}/yourclaim_mods');
+    await folder.create(recursive: true);
+    final destination = File('${folder.path}/$fileName');
+    await destination.writeAsBytes(bytes, flush: true);
+    return destination;
+  }
+
+  static Future<String?> exportPackage(File file) async {
+    if (!await file.exists()) throw Exception('The package file is missing.');
+    return FilePicker.platform.saveFile(
+      dialogTitle: 'Save your .yourclaim file',
+      fileName: file.uri.pathSegments.last,
+      bytes: await file.readAsBytes(),
+    );
+  }
+}
+
+
+class YourclaimRuntime {
+  static const MethodChannel _channel = MethodChannel('urclaim_launcher/apps');
+
+  // This is an allowlisted data-command interpreter. It never evaluates source code.
+  static Future<List<String>> execute(File packageFile) async {
+    if (!await packageFile.exists()) throw Exception('Package file not found.');
+    final archive = ZipDecoder().decodeBytes(await packageFile.readAsBytes(), verify: true);
+    final manifestEntry = archive.files.where((f) => f.name == 'manifest.json' && f.isFile).firstOrNull;
+    final commandsEntry = archive.files.where((f) => f.name == 'commands.json' && f.isFile).firstOrNull;
+    if (manifestEntry == null) throw Exception('Package manifest is missing.');
+    final manifest = jsonDecode(utf8.decode(manifestEntry.content as List<int>));
+    if (manifest is! Map || manifest['format'] != YourclaimPackageService.formatId ||
+        manifest['runtime'] != 'urclaim-command-v1') {
+      throw Exception('This package does not target the URCLAIM command runtime.');
+    }
+    if (commandsEntry == null) {
+      throw Exception('This package has no commands.json. It is a package container, not a runnable command mod.');
+    }
+    final document = jsonDecode(utf8.decode(commandsEntry.content as List<int>));
+    if (document is! Map || document['commands'] is! List) {
+      throw Exception('commands.json has an invalid format.');
+    }
+    final commands = document['commands'] as List;
+    if (commands.isEmpty || commands.length > 10) {
+      throw Exception('A mod must contain between 1 and 10 commands.');
+    }
+    final modId = (manifest['id'] ?? 'mod').toString().replaceAll(RegExp(r'[^A-Za-z0-9_]'), '_');
+    final prefs = await SharedPreferences.getInstance();
+    final log = <String>[];
+    for (final item in commands) {
+      if (item is! Map) throw Exception('Invalid command entry.');
+      final type = item['type'];
+      switch (type) {
+        case 'show_message':
+          final message = item['message'];
+          if (message is! String || message.trim().isEmpty || message.length > 300) {
+            throw Exception('show_message needs a message of 1–300 characters.');
+          }
+          log.add('MESSAGE: ${message.trim()}');
+          break;
+        case 'set_preference':
+          final key = item['key'];
+          final value = item['value'];
+          if (key is! String || !RegExp(r'^[A-Za-z0-9_]{1,40}
+  const MyModsPage({super.key});
+
+  @override
+  State<MyModsPage> createState() => _MyModsPageState();
+}
+
+
+class _MyModsPageState extends State<MyModsPage> {
+  static const packagesKey = 'urclaim_package_files_v1';
+  List<String> savedMods = [];
+  List<String> packagePaths = [];
+  bool loading = true;
+
+  @override
+  void initState() { super.initState(); _load(); }
+
+  Future<void> _load() async {
+    final values = await LocalLauncherData.readList(LocalLauncherData.modsKey);
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      savedMods = values;
+      packagePaths = prefs.getStringList(packagesKey) ?? <String>[];
+      loading = false;
+    });
+  }
+
+  Future<void> _rememberPackage(File file) async {
+    final prefs = await SharedPreferences.getInstance();
+    final paths = [...packagePaths.where((p) => p != file.path), file.path];
+    await prefs.setStringList(packagesKey, paths);
+    final label = file.uri.pathSegments.last.replaceAll('.yourclaim', '');
+    final names = [...savedMods.where((n) => n != label), label];
+    await LocalLauncherData.writeList(LocalLauncherData.modsKey, names);
+    if (mounted) setState(() { packagePaths = paths; savedMods = names; });
+  }
+
+  Future<void> _createPackage() async {
+    final nameController = TextEditingController();
+    final descriptionController = TextEditingController();
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: panelColor,
+        title: const Text('CREATE .YOURCLAIM PACKAGE'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: nameController, decoration: const InputDecoration(labelText: 'Mod name')),
+          TextField(controller: descriptionController, decoration: const InputDecoration(labelText: 'Description')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('CANCEL')),
+          ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('CREATE')),
+        ],
+      ),
+    );
+    if (result != true) { nameController.dispose(); descriptionController.dispose(); return; }
+    try {
+      final file = await YourclaimPackageService.createPackage(name: nameController.text, description: descriptionController.text);
+      await _rememberPackage(file);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Created ${file.uri.pathSegments.last}')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Package error: $e')));
+    } finally {
+      nameController.dispose(); descriptionController.dispose();
+    }
+  }
+
+  Future<void> _importPackage() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['yourclaim'], withData: true);
+      if (result == null || result.files.isEmpty) return;
+      final file = await YourclaimPackageService.importPackage(result.files.single);
+      await _rememberPackage(file);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Imported ${file.uri.pathSegments.last}')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Import failed: $e')));
+    }
+  }
+
+  Future<void> _remove(String name) async {
+    final values = [...savedMods]..remove(name);
+    await LocalLauncherData.writeList(LocalLauncherData.modsKey, values);
+    if (mounted) setState(() => savedMods = values);
+  }
+
+  Future<void> _execute(String path) async {
+    try {
+      final results = await YourclaimRuntime.execute(File(path));
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: panelColor,
+          title: const Text('MOD COMMAND RESULTS'),
+          content: SingleChildScrollView(child: Text(results.join('\\n'))),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('CLOSE')),
+          ],
+        ),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not execute mod: $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> _export(String path) async {
+    try {
+      final savedPath = await YourclaimPackageService.exportPackage(File(path));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(savedPath == null ? 'Export cancelled.' : 'Saved .yourclaim file to $savedPath'),
+      ));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Export failed: $e')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading) return const Center(child: CircularProgressIndicator());
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text('URCLAIM PACKAGE MANAGER', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 6),
+        const Text('Create, import and export .yourclaim package files. Packages are validated before import.'),
+        const SizedBox(height: 12),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          ElevatedButton.icon(onPressed: _createPackage, icon: const Icon(Icons.add_box), label: const Text('CREATE PACKAGE')),
+          OutlinedButton.icon(onPressed: _importPackage, icon: const Icon(Icons.file_open), label: const Text('IMPORT .YOURCLAIM')),
+        ]),
+        const SizedBox(height: 18),
+        const Text('PACKAGE FILES', style: TextStyle(fontWeight: FontWeight.bold)),
+        if (packagePaths.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('No .yourclaim packages yet.')),
+        ...packagePaths.map((path) {
+          final name = path.split(Platform.pathSeparator).last;
+          return Card(color: panelColor, child: ListTile(
+            leading: const Icon(Icons.inventory_2_outlined, color: accentColor),
+            title: Text(name),
+            subtitle: const Text('URCLAIM command package'),
+            trailing: Wrap(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(tooltip: 'Execute commands', icon: const Icon(Icons.play_arrow, color: Colors.greenAccent), onPressed: () => _execute(path)),
+              IconButton(tooltip: 'Export package', icon: const Icon(Icons.ios_share), onPressed: () => _export(path)),
+            ]),
+          ));
+        }),
+        const SizedBox(height: 18),
+        const Text('SAVED MOD LISTINGS', style: TextStyle(fontWeight: FontWeight.bold)),
+        if (savedMods.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('No saved listings yet.')),
+        ...savedMods.map((name) => Card(color: panelColor, child: ListTile(
+          leading: const Icon(Icons.extension, color: accentColor),
+          title: Text(name),
+          subtitle: const Text('Saved listing — not necessarily an installed runnable mod'),
+          trailing: IconButton(icon: const Icon(Icons.delete_outline), onPressed: () => _remove(name)),
+        ))),
+      ],
+    );
+  }
+}
+
+
+class ExportPage extends StatefulWidget {
+  const ExportPage({super.key});
+
+  @override
+  State<ExportPage> createState() => _ExportPageState();
+}
+
+class _ExportPageState extends State<ExportPage> {
+  List<String> packagePaths = [];
+  bool loading = true;
+  final Set<String> exporting = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPackages();
+  }
+
+  Future<void> _loadPackages() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getStringList(LocalLauncherData.packagesKey) ?? <String>[];
+    final existing = <String>[];
+    for (final path in saved) {
+      if (await File(path).exists()) existing.add(path);
+    }
+    if (!mounted) return;
+    setState(() {
+      packagePaths = existing;
+      loading = false;
+    });
+    if (existing.length != saved.length) {
+      await prefs.setStringList(LocalLauncherData.packagesKey, existing);
+    }
+  }
+
+  Future<void> _export(String path) async {
+    if (exporting.contains(path)) return;
+    setState(() => exporting.add(path));
+    try {
+      final savedPath = await YourclaimPackageService.exportPackage(File(path));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(savedPath == null
+            ? 'Export cancelled. No file was saved.'
+            : 'Exported successfully: $savedPath'),
+      ));
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not export file: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => exporting.remove(path));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading) return const Center(child: CircularProgressIndicator());
+    return RefreshIndicator(
+      onRefresh: _loadPackages,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Icon(Icons.file_download_outlined, color: accentColor, size: 54),
+          const SizedBox(height: 10),
+          const Text('EXPORT YOUR .YOURCLAIM FILES',
+              style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 6),
+          const Text(
+            'Choose a package and save a real .yourclaim file to your phone. '
+            'Android will open the save-location picker; choose Downloads if you want it there.',
+            style: TextStyle(color: Colors.white70),
+          ),
+          const SizedBox(height: 18),
+          if (packagePaths.isEmpty)
+            const Card(
+              color: panelColor,
+              child: Padding(
+                padding: EdgeInsets.all(18),
+                child: Text('No package files yet. Create or import a .yourclaim package in My Mods first.'),
+              ),
+            ),
+          ...packagePaths.map((path) {
+            final fileName = path.split(Platform.pathSeparator).last;
+            final busy = exporting.contains(path);
+            return Card(
+              color: panelColor,
+              child: ListTile(
+                leading: const Icon(Icons.inventory_2_outlined, color: accentColor),
+                title: Text(fileName),
+                subtitle: const Text('Local .yourclaim package file'),
+                trailing: busy
+                    ? const SizedBox(
+                        width: 22, height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : IconButton(
+                        tooltip: 'Export file',
+                        icon: const Icon(Icons.file_download),
+                        onPressed: () => _export(path),
+                      ),
+                onTap: busy ? null : () => _export(path),
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+}
+
+class CommunityPage extends StatefulWidget {
+  const CommunityPage({super.key});
+
+  @override
+  State<CommunityPage> createState() => _CommunityPageState();
+}
+
+class _CommunityPageState extends State<CommunityPage> {
+  final controller = TextEditingController();
+  List<String> posts = [];
+  bool loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final values = await LocalLauncherData.readList(LocalLauncherData.postsKey);
+    if (!mounted) return;
+    setState(() { posts = values; loading = false; });
+  }
+
+  Future<void> _savePost() async {
+    final value = controller.text.trim();
+    if (value.isEmpty) return;
+    if (value.length > 400) return;
+    final values = [value, ...posts];
+    await LocalLauncherData.writeList(LocalLauncherData.postsKey, values);
+    if (!mounted) return;
+    setState(() { posts = values; controller.clear(); });
+  }
+
+  Future<void> _deletePost(int index) async {
+    final values = [...posts]..removeAt(index);
+    await LocalLauncherData.writeList(LocalLauncherData.postsKey, values);
+    if (mounted) setState(() => posts = values);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text('COMMUNITY WALL', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+        const Text('Your posts are saved on this device only; other players cannot see them yet.',
+            style: TextStyle(color: Colors.white70)),
+        const SizedBox(height: 12),
+        TextField(
+          controller: controller,
+          maxLength: 400,
+          maxLines: 3,
+          decoration: const InputDecoration(hintText: 'Write a community update...'),
+        ),
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton.icon(
+            onPressed: _savePost,
+            icon: const Icon(Icons.save_outlined),
+            label: const Text('SAVE POST'),
+          ),
+        ),
+        const SizedBox(height: 16),
+        if (loading) const Center(child: CircularProgressIndicator()),
+        if (!loading && posts.isEmpty)
+          const Text('No posts yet.', style: TextStyle(color: Colors.white60)),
+        ...posts.asMap().entries.map((entry) => Card(
+          color: panelColor,
+          child: ListTile(
+            leading: const Icon(Icons.forum_outlined, color: accentColor),
+            title: Text(entry.value),
+            trailing: IconButton(
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () => _deletePost(entry.key),
+            ),
+          ),
+        )),
+      ],
+    );
+  }
+}
+
+class AccountPage extends StatelessWidget {
+  const AccountPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<User?>(
+      stream: FirebaseAuth.instance.authStateChanges(),
+      builder: (context, snapshot) {
+        final user = snapshot.data;
+        return ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            const SizedBox(height: 18),
+            Center(
+              child: CircleAvatar(
+                radius: 44,
+                backgroundColor: accentColor,
+                child: const Icon(Icons.person, size: 48, color: Colors.white),
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Center(
+              child: Text('URCLAIM ACCOUNT',
+                  style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
+            ),
+            const SizedBox(height: 8),
+            Center(
+              child: Text(
+                user == null
+                    ? 'Sign in or create your URCLAIM account'
+                    : 'Signed in as ${user.displayName ?? 'URCLAIM player'}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white70),
+              ),
+            ),
+            const SizedBox(height: 28),
+            if (user == null) ...[
+              _accountButton(
+                context,
+                title: 'REGISTER',
+                subtitle: 'Create a new username account',
+                icon: Icons.person_add_alt_1,
+                onTap: () => Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => const AccountFormPage(register: true))),
+              ),
+              const SizedBox(height: 14),
+              _accountButton(
+                context,
+                title: 'LOGIN',
+                subtitle: 'I already have an account',
+                icon: Icons.login,
+                onTap: () => Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => const AccountFormPage(register: false))),
+              ),
+            ] else
+              Card(
+                color: panelColor,
+                child: ListTile(
+                  leading: const Icon(Icons.logout, color: accentColor),
+                  title: const Text('LOG OUT'),
+                  onTap: () async {
+                    await FirebaseAuth.instance.signOut();
+                  },
+                ),
+              ),
+            const SizedBox(height: 24),
+            const InfoCard(
+              title: 'VERSION',
+              message: 'URCLAIM LAUNCHER 1.3.1',
+              icon: Icons.info_outline,
+            ),
+            const SizedBox(height: 10),
+            const InfoCard(
+              title: 'FIREBASE ACCOUNTS',
+              message: 'Username and password sign-in is connected to Firebase Authentication. Usernames are unique. Email addresses are not requested; an internal sign-in identifier is generated from each username.',
+              icon: Icons.verified_user_outlined,
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _accountButton(BuildContext context, {
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return Card(
+      color: panelColor,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        leading: Icon(icon, color: accentColor, size: 32),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
+        subtitle: Text(subtitle, style: const TextStyle(color: Colors.white70)),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: onTap,
+      ),
+    );
+  }
+}
+
+class AccountFormPage extends StatefulWidget {
+  const AccountFormPage({super.key, required this.register});
+  final bool register;
+
+  @override
+  State<AccountFormPage> createState() => _AccountFormPageState();
+}
+
+class _AccountFormPageState extends State<AccountFormPage> {
+  final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
+  final _passwordController = TextEditingController();
+  bool _hidePassword = true;
+  bool _busy = false;
+
+  // Firebase Auth requires an email-shaped identifier. This deterministic,
+  // non-inbox identifier lets players use usernames without collecting email.
+  String _firebaseIdentifier(String username) {
+    final encoded = base64Url.encode(utf8.encode(username.trim().toLowerCase()))
+        .replaceAll('=', '');
+    return '$encoded@urclaim.invalid';
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate() || _busy) return;
+    setState(() => _busy = true);
+    final username = _nameController.text.trim();
+    final identifier = _firebaseIdentifier(username);
+    try {
+      if (widget.register) {
+        final credential = await FirebaseAuth.instance.createUserWithEmailAndPassword(
+          email: identifier,
+          password: _passwordController.text,
+        );
+        await credential.user?.updateDisplayName(username);
+      } else {
+        await FirebaseAuth.instance.signInWithEmailAndPassword(
+          email: identifier,
+          password: _passwordController.text,
+        );
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(widget.register
+            ? 'Account created! You are now signed in.'
+            : 'Login successful. Welcome back!')),
+      );
+      Navigator.pop(context);
+    } on FirebaseAuthException catch (error) {
+      if (!mounted) return;
+      String message;
+      switch (error.code) {
+        case 'email-already-in-use':
+          message = 'That username is already taken. Please choose another.';
+          break;
+        case 'invalid-credential':
+        case 'wrong-password':
+        case 'user-not-found':
+          message = 'Username or password is incorrect.';
+          break;
+        case 'weak-password':
+          message = 'Choose a stronger password with at least 6 characters.';
+          break;
+        case 'operation-not-allowed':
+          message = 'Firebase setup needed: enable Email/Password in Authentication sign-in providers.';
+          break;
+        default:
+          message = error.message ?? 'Firebase sign-in failed. Please try again.';
+      }
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not connect to Firebase: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isRegister = widget.register;
+    return Scaffold(
+      appBar: AppBar(title: Text(isRegister ? 'REGISTER' : 'LOGIN')),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(22),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Icon(Icons.extension, color: accentColor, size: 62),
+                  const SizedBox(height: 12),
+                  Text(isRegister ? 'CREATE ACCOUNT' : 'WELCOME BACK',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 8),
+                  Text(isRegister ? 'Join the URCLAIM community' : 'Log in to URCLAIM',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white70)),
+                  const SizedBox(height: 26),
+                  TextFormField(
+                    controller: _nameController,
+                    textInputAction: TextInputAction.next,
+                    decoration: const InputDecoration(
+                      labelText: 'USERNAME',
+                      prefixIcon: Icon(Icons.person_outline),
+                    ),
+                    validator: (value) {
+                      final name = value?.trim() ?? '';
+                      if (name.length < 3 || name.length > 24) {
+                        return 'Username must be 3–24 characters';
+                      }
+                      if (name.contains('@')) return 'Please enter a username, not an email';
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _passwordController,
+                    obscureText: _hidePassword,
+                    decoration: InputDecoration(
+                      labelText: 'PASSWORD',
+                      prefixIcon: const Icon(Icons.lock_outline),
+                      suffixIcon: IconButton(
+                        onPressed: () => setState(() => _hidePassword = !_hidePassword),
+                        icon: Icon(_hidePassword ? Icons.visibility : Icons.visibility_off),
+                      ),
+                    ),
+                    validator: (value) {
+                      if (value == null || value.length < 6) {
+                        return 'Password must be at least 6 characters';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 22),
+                  SizedBox(
+                    height: 54,
+                    child: ElevatedButton(
+                      onPressed: _busy ? null : _submit,
+                      child: _busy
+                          ? const SizedBox(
+                              height: 22, width: 22,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(isRegister ? 'CREATE ACCOUNT' : 'LOGIN',
+                              style: const TextStyle(fontWeight: FontWeight.w900)),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextButton(
+                    onPressed: _busy ? null : () => Navigator.pop(context),
+                    child: const Text('BACK TO ACCOUNT'),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'No email address is required. Use a unique username and a password you do not reuse elsewhere.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white54, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+class InfoCard extends StatelessWidget {
+  const InfoCard({
+    super.key,
+    required this.title,
+    required this.message,
+    required this.icon,
+  });
+
+  final String title;
+  final String message;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: panelColor,
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: accentColor, size: 28),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 6),
+                  Text(message, style: const TextStyle(color: Colors.white70)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+).hasMatch(key)) {
+            throw Exception('set_preference has an invalid key.');
+          }
+          final storageKey = 'yourclaim_mod_${modId}_$key';
+          if (value is String) {
+            await prefs.setString(storageKey, value);
+          } else if (value is bool) {
+            await prefs.setBool(storageKey, value);
+          } else if (value is num) {
+            await prefs.setDouble(storageKey, value.toDouble());
+          } else {
+            throw Exception('Preference values must be text, numbers, or true/false.');
+          }
+          log.add('SAVED: $key = $value');
+          break;
+        case 'launch_geometry_dash':
+          final opened = await _channel.invokeMethod<bool>(
+            'launchApp', {'packageName': 'com.robtopx.geometryjump'},
+          ) ?? false;
+          log.add(opened
+              ? 'Geometry Dash launch requested.'
+              : 'Geometry Dash is not installed or could not be opened.');
+          break;
+        default:
+          throw Exception('Unsupported command type: $type');
+      }
+    }
+    return log;
+  }
+}
+
+class MyModsPage extends StatefulWidget {
+  const MyModsPage({super.key});
+
+  @override
+  State<MyModsPage> createState() => _MyModsPageState();
+}
+
+
+class _MyModsPageState extends State<MyModsPage> {
+  static const packagesKey = 'urclaim_package_files_v1';
+  List<String> savedMods = [];
+  List<String> packagePaths = [];
+  bool loading = true;
+
+  @override
+  void initState() { super.initState(); _load(); }
+
+  Future<void> _load() async {
+    final values = await LocalLauncherData.readList(LocalLauncherData.modsKey);
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      savedMods = values;
+      packagePaths = prefs.getStringList(packagesKey) ?? <String>[];
+      loading = false;
+    });
+  }
+
+  Future<void> _rememberPackage(File file) async {
+    final prefs = await SharedPreferences.getInstance();
+    final paths = [...packagePaths.where((p) => p != file.path), file.path];
+    await prefs.setStringList(packagesKey, paths);
+    final label = file.uri.pathSegments.last.replaceAll('.yourclaim', '');
+    final names = [...savedMods.where((n) => n != label), label];
+    await LocalLauncherData.writeList(LocalLauncherData.modsKey, names);
+    if (mounted) setState(() { packagePaths = paths; savedMods = names; });
+  }
+
+  Future<void> _createPackage() async {
+    final nameController = TextEditingController();
+    final descriptionController = TextEditingController();
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: panelColor,
+        title: const Text('CREATE .YOURCLAIM PACKAGE'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: nameController, decoration: const InputDecoration(labelText: 'Mod name')),
+          TextField(controller: descriptionController, decoration: const InputDecoration(labelText: 'Description')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('CANCEL')),
+          ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('CREATE')),
+        ],
+      ),
+    );
+    if (result != true) { nameController.dispose(); descriptionController.dispose(); return; }
+    try {
+      final file = await YourclaimPackageService.createPackage(name: nameController.text, description: descriptionController.text);
+      await _rememberPackage(file);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Created ${file.uri.pathSegments.last}')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Package error: $e')));
+    } finally {
+      nameController.dispose(); descriptionController.dispose();
+    }
+  }
+
+  Future<void> _importPackage() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['yourclaim'], withData: true);
+      if (result == null || result.files.isEmpty) return;
+      final file = await YourclaimPackageService.importPackage(result.files.single);
+      await _rememberPackage(file);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Imported ${file.uri.pathSegments.last}')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Import failed: $e')));
+    }
+  }
+
+  Future<void> _remove(String name) async {
+    final values = [...savedMods]..remove(name);
+    await LocalLauncherData.writeList(LocalLauncherData.modsKey, values);
+    if (mounted) setState(() => savedMods = values);
+  }
+
+  Future<void> _export(String path) async {
+    try {
+      final savedPath = await YourclaimPackageService.exportPackage(File(path));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(savedPath == null ? 'Export cancelled.' : 'Saved .yourclaim file to $savedPath'),
+      ));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Export failed: $e')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading) return const Center(child: CircularProgressIndicator());
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text('URCLAIM PACKAGE MANAGER', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 6),
+        const Text('Create, import and export .yourclaim package files. Packages are validated before import.'),
+        const SizedBox(height: 12),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          ElevatedButton.icon(onPressed: _createPackage, icon: const Icon(Icons.add_box), label: const Text('CREATE PACKAGE')),
+          OutlinedButton.icon(onPressed: _importPackage, icon: const Icon(Icons.file_open), label: const Text('IMPORT .YOURCLAIM')),
+        ]),
+        const SizedBox(height: 18),
+        const Text('PACKAGE FILES', style: TextStyle(fontWeight: FontWeight.bold)),
+        if (packagePaths.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('No .yourclaim packages yet.')),
+        ...packagePaths.map((path) {
+          final name = path.split(Platform.pathSeparator).last;
+          return Card(color: panelColor, child: ListTile(
+            leading: const Icon(Icons.inventory_2_outlined, color: accentColor),
+            title: Text(name),
+            subtitle: const Text('Validated package container — not yet executable'),
+            trailing: IconButton(icon: const Icon(Icons.ios_share), onPressed: () => _export(path)),
+          ));
+        }),
+        const SizedBox(height: 18),
+        const Text('SAVED MOD LISTINGS', style: TextStyle(fontWeight: FontWeight.bold)),
+        if (savedMods.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('No saved listings yet.')),
+        ...savedMods.map((name) => Card(color: panelColor, child: ListTile(
+          leading: const Icon(Icons.extension, color: accentColor),
+          title: Text(name),
+          subtitle: const Text('Saved listing — not necessarily an installed runnable mod'),
+          trailing: IconButton(icon: const Icon(Icons.delete_outline), onPressed: () => _remove(name)),
+        ))),
+      ],
+    );
+  }
+}
+
+
+class ExportPage extends StatefulWidget {
+  const ExportPage({super.key});
+
+  @override
+  State<ExportPage> createState() => _ExportPageState();
+}
+
+class _ExportPageState extends State<ExportPage> {
+  List<String> packagePaths = [];
+  bool loading = true;
+  final Set<String> exporting = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPackages();
+  }
+
+  Future<void> _loadPackages() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getStringList(LocalLauncherData.packagesKey) ?? <String>[];
+    final existing = <String>[];
+    for (final path in saved) {
+      if (await File(path).exists()) existing.add(path);
+    }
+    if (!mounted) return;
+    setState(() {
+      packagePaths = existing;
+      loading = false;
+    });
+    if (existing.length != saved.length) {
+      await prefs.setStringList(LocalLauncherData.packagesKey, existing);
+    }
+  }
+
+  Future<void> _export(String path) async {
+    if (exporting.contains(path)) return;
+    setState(() => exporting.add(path));
+    try {
+      final savedPath = await YourclaimPackageService.exportPackage(File(path));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(savedPath == null
+            ? 'Export cancelled. No file was saved.'
+            : 'Exported successfully: $savedPath'),
+      ));
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not export file: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => exporting.remove(path));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading) return const Center(child: CircularProgressIndicator());
+    return RefreshIndicator(
+      onRefresh: _loadPackages,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Icon(Icons.file_download_outlined, color: accentColor, size: 54),
+          const SizedBox(height: 10),
+          const Text('EXPORT YOUR .YOURCLAIM FILES',
+              style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 6),
+          const Text(
+            'Choose a package and save a real .yourclaim file to your phone. '
+            'Android will open the save-location picker; choose Downloads if you want it there.',
+            style: TextStyle(color: Colors.white70),
+          ),
+          const SizedBox(height: 18),
+          if (packagePaths.isEmpty)
+            const Card(
+              color: panelColor,
+              child: Padding(
+                padding: EdgeInsets.all(18),
+                child: Text('No package files yet. Create or import a .yourclaim package in My Mods first.'),
+              ),
+            ),
+          ...packagePaths.map((path) {
+            final fileName = path.split(Platform.pathSeparator).last;
+            final busy = exporting.contains(path);
+            return Card(
+              color: panelColor,
+              child: ListTile(
+                leading: const Icon(Icons.inventory_2_outlined, color: accentColor),
+                title: Text(fileName),
+                subtitle: const Text('Local .yourclaim package file'),
+                trailing: busy
+                    ? const SizedBox(
+                        width: 22, height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : IconButton(
+                        tooltip: 'Export file',
+                        icon: const Icon(Icons.file_download),
+                        onPressed: () => _export(path),
+                      ),
+                onTap: busy ? null : () => _export(path),
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+}
+
+class CommunityPage extends StatefulWidget {
+  const CommunityPage({super.key});
+
+  @override
+  State<CommunityPage> createState() => _CommunityPageState();
+}
+
+class _CommunityPageState extends State<CommunityPage> {
+  final controller = TextEditingController();
+  List<String> posts = [];
+  bool loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final values = await LocalLauncherData.readList(LocalLauncherData.postsKey);
+    if (!mounted) return;
+    setState(() { posts = values; loading = false; });
+  }
+
+  Future<void> _savePost() async {
+    final value = controller.text.trim();
+    if (value.isEmpty) return;
+    if (value.length > 400) return;
+    final values = [value, ...posts];
+    await LocalLauncherData.writeList(LocalLauncherData.postsKey, values);
+    if (!mounted) return;
+    setState(() { posts = values; controller.clear(); });
+  }
+
+  Future<void> _deletePost(int index) async {
+    final values = [...posts]..removeAt(index);
+    await LocalLauncherData.writeList(LocalLauncherData.postsKey, values);
+    if (mounted) setState(() => posts = values);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text('COMMUNITY WALL', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+        const Text('Your posts are saved on this device only; other players cannot see them yet.',
+            style: TextStyle(color: Colors.white70)),
+        const SizedBox(height: 12),
+        TextField(
+          controller: controller,
+          maxLength: 400,
+          maxLines: 3,
+          decoration: const InputDecoration(hintText: 'Write a community update...'),
+        ),
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton.icon(
+            onPressed: _savePost,
+            icon: const Icon(Icons.save_outlined),
+            label: const Text('SAVE POST'),
+          ),
+        ),
+        const SizedBox(height: 16),
+        if (loading) const Center(child: CircularProgressIndicator()),
+        if (!loading && posts.isEmpty)
+          const Text('No posts yet.', style: TextStyle(color: Colors.white60)),
+        ...posts.asMap().entries.map((entry) => Card(
+          color: panelColor,
+          child: ListTile(
+            leading: const Icon(Icons.forum_outlined, color: accentColor),
+            title: Text(entry.value),
+            trailing: IconButton(
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () => _deletePost(entry.key),
+            ),
+          ),
+        )),
+      ],
+    );
+  }
+}
+
+class AccountPage extends StatelessWidget {
+  const AccountPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<User?>(
+      stream: FirebaseAuth.instance.authStateChanges(),
+      builder: (context, snapshot) {
+        final user = snapshot.data;
+        return ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            const SizedBox(height: 18),
+            Center(
+              child: CircleAvatar(
+                radius: 44,
+                backgroundColor: accentColor,
+                child: const Icon(Icons.person, size: 48, color: Colors.white),
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Center(
+              child: Text('URCLAIM ACCOUNT',
+                  style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
+            ),
+            const SizedBox(height: 8),
+            Center(
+              child: Text(
+                user == null
+                    ? 'Sign in or create your URCLAIM account'
+                    : 'Signed in as ${user.displayName ?? 'URCLAIM player'}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white70),
+              ),
+            ),
+            const SizedBox(height: 28),
+            if (user == null) ...[
+              _accountButton(
+                context,
+                title: 'REGISTER',
+                subtitle: 'Create a new username account',
+                icon: Icons.person_add_alt_1,
+                onTap: () => Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => const AccountFormPage(register: true))),
+              ),
+              const SizedBox(height: 14),
+              _accountButton(
+                context,
+                title: 'LOGIN',
+                subtitle: 'I already have an account',
+                icon: Icons.login,
+                onTap: () => Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => const AccountFormPage(register: false))),
+              ),
+            ] else
+              Card(
+                color: panelColor,
+                child: ListTile(
+                  leading: const Icon(Icons.logout, color: accentColor),
+                  title: const Text('LOG OUT'),
+                  onTap: () async {
+                    await FirebaseAuth.instance.signOut();
+                  },
+                ),
+              ),
+            const SizedBox(height: 24),
+            const InfoCard(
+              title: 'VERSION',
+              message: 'URCLAIM LAUNCHER 1.3.1',
+              icon: Icons.info_outline,
+            ),
+            const SizedBox(height: 10),
+            const InfoCard(
+              title: 'FIREBASE ACCOUNTS',
+              message: 'Username and password sign-in is connected to Firebase Authentication. Usernames are unique. Email addresses are not requested; an internal sign-in identifier is generated from each username.',
+              icon: Icons.verified_user_outlined,
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _accountButton(BuildContext context, {
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return Card(
+      color: panelColor,
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        leading: Icon(icon, color: accentColor, size: 32),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
+        subtitle: Text(subtitle, style: const TextStyle(color: Colors.white70)),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: onTap,
+      ),
+    );
+  }
+}
+
+class AccountFormPage extends StatefulWidget {
+  const AccountFormPage({super.key, required this.register});
+  final bool register;
+
+  @override
+  State<AccountFormPage> createState() => _AccountFormPageState();
+}
+
+class _AccountFormPageState extends State<AccountFormPage> {
+  final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
+  final _passwordController = TextEditingController();
+  bool _hidePassword = true;
+  bool _busy = false;
+
+  // Firebase Auth requires an email-shaped identifier. This deterministic,
+  // non-inbox identifier lets players use usernames without collecting email.
+  String _firebaseIdentifier(String username) {
+    final encoded = base64Url.encode(utf8.encode(username.trim().toLowerCase()))
+        .replaceAll('=', '');
+    return '$encoded@urclaim.invalid';
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate() || _busy) return;
+    setState(() => _busy = true);
+    final username = _nameController.text.trim();
+    final identifier = _firebaseIdentifier(username);
+    try {
+      if (widget.register) {
+        final credential = await FirebaseAuth.instance.createUserWithEmailAndPassword(
+          email: identifier,
+          password: _passwordController.text,
+        );
+        await credential.user?.updateDisplayName(username);
+      } else {
+        await FirebaseAuth.instance.signInWithEmailAndPassword(
+          email: identifier,
+          password: _passwordController.text,
+        );
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(widget.register
+            ? 'Account created! You are now signed in.'
+            : 'Login successful. Welcome back!')),
+      );
+      Navigator.pop(context);
+    } on FirebaseAuthException catch (error) {
+      if (!mounted) return;
+      String message;
+      switch (error.code) {
+        case 'email-already-in-use':
+          message = 'That username is already taken. Please choose another.';
+          break;
+        case 'invalid-credential':
+        case 'wrong-password':
+        case 'user-not-found':
+          message = 'Username or password is incorrect.';
+          break;
+        case 'weak-password':
+          message = 'Choose a stronger password with at least 6 characters.';
+          break;
+        case 'operation-not-allowed':
+          message = 'Firebase setup needed: enable Email/Password in Authentication sign-in providers.';
+          break;
+        default:
+          message = error.message ?? 'Firebase sign-in failed. Please try again.';
+      }
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not connect to Firebase: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isRegister = widget.register;
+    return Scaffold(
+      appBar: AppBar(title: Text(isRegister ? 'REGISTER' : 'LOGIN')),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(22),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Icon(Icons.extension, color: accentColor, size: 62),
+                  const SizedBox(height: 12),
+                  Text(isRegister ? 'CREATE ACCOUNT' : 'WELCOME BACK',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 8),
+                  Text(isRegister ? 'Join the URCLAIM community' : 'Log in to URCLAIM',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white70)),
+                  const SizedBox(height: 26),
+                  TextFormField(
+                    controller: _nameController,
+                    textInputAction: TextInputAction.next,
+                    decoration: const InputDecoration(
+                      labelText: 'USERNAME',
+                      prefixIcon: Icon(Icons.person_outline),
+                    ),
+                    validator: (value) {
+                      final name = value?.trim() ?? '';
+                      if (name.length < 3 || name.length > 24) {
+                        return 'Username must be 3–24 characters';
+                      }
+                      if (name.contains('@')) return 'Please enter a username, not an email';
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _passwordController,
+                    obscureText: _hidePassword,
+                    decoration: InputDecoration(
+                      labelText: 'PASSWORD',
+                      prefixIcon: const Icon(Icons.lock_outline),
+                      suffixIcon: IconButton(
+                        onPressed: () => setState(() => _hidePassword = !_hidePassword),
+                        icon: Icon(_hidePassword ? Icons.visibility : Icons.visibility_off),
+                      ),
+                    ),
+                    validator: (value) {
+                      if (value == null || value.length < 6) {
+                        return 'Password must be at least 6 characters';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 22),
+                  SizedBox(
+                    height: 54,
+                    child: ElevatedButton(
+                      onPressed: _busy ? null : _submit,
+                      child: _busy
+                          ? const SizedBox(
+                              height: 22, width: 22,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(isRegister ? 'CREATE ACCOUNT' : 'LOGIN',
+                              style: const TextStyle(fontWeight: FontWeight.w900)),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextButton(
+                    onPressed: _busy ? null : () => Navigator.pop(context),
+                    child: const Text('BACK TO ACCOUNT'),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'No email address is required. Use a unique username and a password you do not reuse elsewhere.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white54, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+class InfoCard extends StatelessWidget {
+  const InfoCard({
+    super.key,
+    required this.title,
+    required this.message,
+    required this.icon,
+  });
+
+  final String title;
+  final String message;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: panelColor,
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: accentColor, size: 28),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 6),
+                  Text(message, style: const TextStyle(color: Colors.white70)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+), '')
+          .trim();
+      final start = cleaned.indexOf('{');
+      final end = cleaned.lastIndexOf('}');
+      if (start < 0 || end <= start) {
+        throw Exception('The AI response was not valid JSON. Please try again.');
+      }
+      final decoded = jsonDecode(cleaned.substring(start, end + 1));
+      if (decoded is! Map || decoded['commands'] is! List ||
+          (decoded['commands'] as List).isEmpty ||
+          (decoded['commands'] as List).length > 10) {
+        throw Exception('The AI response did not contain a valid command list.');
+      }
+      final normalizedResult = const JsonEncoder.withIndent('  ').convert(decoded);
+      if (!mounted) return;
+      setState(() { generatedMod = normalizedResult; });
       await saveGeneratedIdea(request);
     } on FirebaseAIException catch (error) {
       if (!mounted) return;
@@ -1391,7 +3061,8 @@ class YourclaimPackageService {
     if (manifestFile == null) throw Exception('This file has no URCLAIM manifest.');
     final manifest = jsonDecode(utf8.decode(manifestFile.content as List<int>));
     if (manifest is! Map || manifest['format'] != formatId ||
-        manifest['formatVersion'] != version || manifest['runtime'] != 'urclaim') {
+        manifest['formatVersion'] != version ||
+        !['urclaim', 'urclaim-command-v1'].contains(manifest['runtime'])) {
       throw Exception('Unsupported or invalid .yourclaim package.');
     }
     final fileName = (picked.name.toLowerCase().endsWith('.yourclaim') ? picked.name : '${picked.name}.yourclaim')
