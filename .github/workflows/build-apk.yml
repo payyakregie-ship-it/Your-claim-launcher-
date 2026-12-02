@@ -143,6 +143,14 @@ jobs:
           from pathlib import Path
           settings = Path("android/settings.gradle.kts")
           settings_text = settings.read_text()
+          # Kotlin Gradle plugin transitive artifacts are hosted on Maven Central.
+          # Flutter's generated settings may omit it from pluginManagement.
+          if 'pluginManagement {' in settings_text and 'mavenCentral()' not in settings_text:
+              settings_text = settings_text.replace(
+                  'repositories {',
+                  'repositories {\n        mavenCentral()',
+                  1,
+              )
           marker = 'plugins {'
           if 'com.google.gms.google-services' not in settings_text:
               settings_text = settings_text.replace(
