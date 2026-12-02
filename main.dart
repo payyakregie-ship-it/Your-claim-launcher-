@@ -255,12 +255,13 @@ class _DashboardPageState extends State<DashboardPage> {
     ModStorePage(),
     AiCreatorPage(),
     MyModsPage(),
+    ExportPage(),
     CommunityPage(),
     AccountPage(),
   ];
 
   final List<String> titles = const [
-    'Home', 'Mod Store', 'AI Creator', 'My Mods', 'Community', 'Account'
+    'Home', 'Mod Store', 'AI Creator', 'My Mods', 'Export', 'Community', 'Account'
   ];
 
   Future<bool> _confirmExit() async {
@@ -327,6 +328,7 @@ class _DashboardPageState extends State<DashboardPage> {
             NavigationDestination(icon: Icon(Icons.storefront_outlined), label: 'Store'),
             NavigationDestination(icon: Icon(Icons.auto_awesome), label: 'AI'),
             NavigationDestination(icon: Icon(Icons.extension_outlined), label: 'My Mods'),
+            NavigationDestination(icon: Icon(Icons.file_download_outlined), label: 'Export'),
             NavigationDestination(icon: Icon(Icons.people_outline), label: 'Community'),
             NavigationDestination(icon: Icon(Icons.person_outline), label: 'Account'),
           ],
@@ -1386,10 +1388,10 @@ class YourclaimPackageService {
     return destination;
   }
 
-  static Future<void> exportPackage(File file) async {
+  static Future<String?> exportPackage(File file) async {
     if (!await file.exists()) throw Exception('The package file is missing.');
-    await FilePicker.platform.saveFile(
-      dialogTitle: 'Export URCLAIM mod',
+    return FilePicker.platform.saveFile(
+      dialogTitle: 'Save your .yourclaim file',
       fileName: file.uri.pathSegments.last,
       bytes: await file.readAsBytes(),
     );
@@ -1484,8 +1486,10 @@ class _MyModsPageState extends State<MyModsPage> {
 
   Future<void> _export(String path) async {
     try {
-      await YourclaimPackageService.exportPackage(File(path));
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Export completed.')));
+      final savedPath = await YourclaimPackageService.exportPackage(File(path));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(savedPath == null ? 'Export cancelled.' : 'Saved .yourclaim file to $savedPath'),
+      ));
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Export failed: $e')));
     }
@@ -1527,6 +1531,120 @@ class _MyModsPageState extends State<MyModsPage> {
           trailing: IconButton(icon: const Icon(Icons.delete_outline), onPressed: () => _remove(name)),
         ))),
       ],
+    );
+  }
+}
+
+
+class ExportPage extends StatefulWidget {
+  const ExportPage({super.key});
+
+  @override
+  State<ExportPage> createState() => _ExportPageState();
+}
+
+class _ExportPageState extends State<ExportPage> {
+  List<String> packagePaths = [];
+  bool loading = true;
+  final Set<String> exporting = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPackages();
+  }
+
+  Future<void> _loadPackages() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getStringList(LocalLauncherData.packagesKey) ?? <String>[];
+    final existing = <String>[];
+    for (final path in saved) {
+      if (await File(path).exists()) existing.add(path);
+    }
+    if (!mounted) return;
+    setState(() {
+      packagePaths = existing;
+      loading = false;
+    });
+    if (existing.length != saved.length) {
+      await prefs.setStringList(LocalLauncherData.packagesKey, existing);
+    }
+  }
+
+  Future<void> _export(String path) async {
+    if (exporting.contains(path)) return;
+    setState(() => exporting.add(path));
+    try {
+      final savedPath = await YourclaimPackageService.exportPackage(File(path));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(savedPath == null
+            ? 'Export cancelled. No file was saved.'
+            : 'Exported successfully: $savedPath'),
+      ));
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not export file: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => exporting.remove(path));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading) return const Center(child: CircularProgressIndicator());
+    return RefreshIndicator(
+      onRefresh: _loadPackages,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Icon(Icons.file_download_outlined, color: accentColor, size: 54),
+          const SizedBox(height: 10),
+          const Text('EXPORT YOUR .YOURCLAIM FILES',
+              style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 6),
+          const Text(
+            'Choose a package and save a real .yourclaim file to your phone. '
+            'Android will open the save-location picker; choose Downloads if you want it there.',
+            style: TextStyle(color: Colors.white70),
+          ),
+          const SizedBox(height: 18),
+          if (packagePaths.isEmpty)
+            const Card(
+              color: panelColor,
+              child: Padding(
+                padding: EdgeInsets.all(18),
+                child: Text('No package files yet. Create or import a .yourclaim package in My Mods first.'),
+              ),
+            ),
+          ...packagePaths.map((path) {
+            final fileName = path.split(Platform.pathSeparator).last;
+            final busy = exporting.contains(path);
+            return Card(
+              color: panelColor,
+              child: ListTile(
+                leading: const Icon(Icons.inventory_2_outlined, color: accentColor),
+                title: Text(fileName),
+                subtitle: const Text('Local .yourclaim package file'),
+                trailing: busy
+                    ? const SizedBox(
+                        width: 22, height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : IconButton(
+                        tooltip: 'Export file',
+                        icon: const Icon(Icons.file_download),
+                        onPressed: () => _export(path),
+                      ),
+                onTap: busy ? null : () => _export(path),
+              ),
+            );
+          }),
+        ],
+      ),
     );
   }
 }
