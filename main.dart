@@ -1187,20 +1187,70 @@ class _AiCreatorPageState extends State<AiCreatorPage> {
   }
 }
 
-class MyModsPage extends StatelessWidget {
+class MyModsPage extends StatefulWidget {
   const MyModsPage({super.key});
 
   @override
-  Widget build(BuildContext context) => const Center(
+  State<MyModsPage> createState() => _MyModsPageState();
+}
+
+class _MyModsPageState extends State<MyModsPage> {
+  List<String> savedMods = [];
+  bool loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final values = await LocalLauncherData.readList(LocalLauncherData.modsKey);
+    if (!mounted) return;
+    setState(() { savedMods = values; loading = false; });
+  }
+
+  Future<void> _remove(String name) async {
+    final values = [...savedMods]..remove(name);
+    await LocalLauncherData.writeList(LocalLauncherData.modsKey, values);
+    if (mounted) setState(() => savedMods = values);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading) return const Center(child: CircularProgressIndicator());
+    if (savedMods.isEmpty) {
+      return const Center(
         child: Padding(
           padding: EdgeInsets.all(24),
           child: InfoCard(
             title: 'MY MODS',
-            message: 'Installed mod management needs a compatible native mod-loader integration.',
+            message: 'No saved listings yet. Open Mod Store and tap a listing to add it here.',
             icon: Icons.extension_outlined,
           ),
         ),
       );
+    }
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text('SAVED MOD LISTINGS', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 8),
+        ...savedMods.map((name) => Card(
+          color: panelColor,
+          child: ListTile(
+            leading: const Icon(Icons.extension, color: accentColor),
+            title: Text(name),
+            subtitle: const Text('Saved locally — not installed into Geode'),
+            trailing: IconButton(
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () => _remove(name),
+            ),
+          ),
+        )),
+      ],
+    );
+  }
 }
 
 class CommunityPage extends StatelessWidget {
