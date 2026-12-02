@@ -971,6 +971,7 @@ class _AiCreatorPageState extends State<AiCreatorPage> {
   bool loadingIdeas = true;
   bool generating = false;
   String generatedMod = '';
+  String? generatedPackagePath;
   String? generationError;
 
   @override
@@ -1159,14 +1160,16 @@ $request
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
-              onPressed: saveGeneratedPackage,
-              icon: const Icon(Icons.inventory_2_outlined),
-              label: const Text('SAVE AS .YOURCLAIM'),
+              onPressed: generatedPackagePath == null ? null : exportGeneratedPackage,
+              icon: const Icon(Icons.file_download_outlined),
+              label: const Text('DOWNLOAD .YOURCLAIM FILE'),
             ),
           ),
+          if (generatedPackagePath != null)
+            Card(color: panelColor, child: ListTile(leading: const Icon(Icons.check_circle, color: Colors.green), title: const Text('YOUR .YOURCLAIM FILE IS READY'), subtitle: Text(generatedPackagePath!.split('/').last))),
           const InfoCard(
-            title: 'SOURCE PACKAGE ONLY',
-            message: 'The AI output is saved inside a .yourclaim package. URCLAIM does not yet have a runtime to execute generated mod code in Geometry Dash.',
+            title: 'GEODE PROJECT SOURCE',
+            message: 'The AI creates a .yourclaim project package automatically. Download it to get the generated Geode C++ source and project files. It still needs to be compiled and tested with the matching Geode SDK before installation in Geometry Dash.',
             icon: Icons.info_outline,
           ),
         ],
