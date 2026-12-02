@@ -1022,14 +1022,12 @@ class _AiCreatorPageState extends State<AiCreatorPage> {
         model: 'gemini-2.5-flash',
       );
       final prompt = '''
-You are the URCLAIM mod development assistant.
-Create a detailed, beginner-friendly proposed mod implementation from the user's request.
+You are an assistant generating a starter native Geode Android mod project for Geometry Dash.
 Return:
-1. A short mod title.
-2. A clear feature list.
-3. A Dart source-code proposal in a fenced dart code block.
-4. Setup and testing notes.
-Be honest about APIs that do not exist. URCLAIM currently has no executable mod runtime or published mod SDK, so do not claim that generated code can currently run in Geometry Dash. Do not invent real URCLAIM APIs. Keep code safe and self-contained, and do not generate code that steals data, bypasses security, harms devices, or accesses accounts without permission.
+- A mod title, lowercase mod ID, version 1.0.0, and concise description.
+- A feature list and setup notes.
+- Exactly one fenced C++ code block containing the proposed src/main.cpp.
+Use only documented public Geode SDK APIs you are confident exist. If an API is uncertain or a requested feature cannot be implemented with the available SDK context, leave a clearly marked TODO rather than inventing an API. Do not claim it has been compiled or tested. Do not generate code that steals data, bypasses security, harms devices, or accesses accounts without permission.
 User's mod request:
 $request
 ''';
@@ -1039,8 +1037,24 @@ $request
         throw Exception('The AI returned an empty response. Please try again.');
       }
       if (!mounted) return;
-      setState(() { generatedMod = textResult; });
+      setState(() { generatedMod = textResult; generatedPackagePath = null; });
       await saveGeneratedIdea(request);
+      final packageName = 'URCLAIM_${DateTime.now().millisecondsSinceEpoch}';
+      final packageFile = await YourclaimPackageService.createPackage(
+        name: packageName,
+        description: request,
+        generatedSource: textResult,
+      );
+      final prefs = await SharedPreferences.getInstance();
+      final paths = prefs.getStringList(LocalLauncherData.packagesKey) ?? <String>[];
+      if (!paths.contains(packageFile.path)) {
+        await prefs.setStringList(LocalLauncherData.packagesKey, [...paths, packageFile.path]);
+      }
+      final mods = await LocalLauncherData.readList(LocalLauncherData.modsKey);
+      if (!mods.contains(packageName)) {
+        await LocalLauncherData.writeList(LocalLauncherData.modsKey, [...mods, packageName]);
+      }
+      if (mounted) setState(() { generatedPackagePath = packageFile.path; });
     } on FirebaseAIException catch (error) {
       if (!mounted) return;
       setState(() {
@@ -1063,28 +1077,19 @@ $request
     if (mounted) setState(() { ideas = updated; });
   }
 
-  Future<void> saveGeneratedPackage() async {
-    if (generatedMod.isEmpty) return;
+  Future<void> exportGeneratedPackage() async {
+    final path = generatedPackagePath;
+    if (path == null) return;
     try {
-      final name = 'AI_Mod_${DateTime.now().millisecondsSinceEpoch}';
-      final file = await YourclaimPackageService.createPackage(
-        name: name,
-        description: controller.text.trim(),
-        generatedSource: generatedMod,
-      );
-      final prefs = await SharedPreferences.getInstance();
-      final paths = prefs.getStringList(LocalLauncherData.packagesKey) ?? <String>[];
-      await prefs.setStringList(LocalLauncherData.packagesKey, [...paths, file.path]);
-      final mods = await LocalLauncherData.readList(LocalLauncherData.modsKey);
-      await LocalLauncherData.writeList(LocalLauncherData.modsKey, [...mods, name]);
+      final savedPath = await YourclaimPackageService.exportPackage(File(path));
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Saved ${file.uri.pathSegments.last} to My Mods.')),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(savedPath == null ? 'Export cancelled.' : 'Downloaded .yourclaim project to $savedPath'),
+      ));
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not save package: $error')),
+        SnackBar(content: Text('Export failed: $error')),
       );
     }
   }
@@ -1197,23 +1202,53 @@ class YourclaimPackageService {
   static Future<File> createPackage({required String name, required String description, String? generatedSource}) async {
     final safeName = name.trim().replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
     if (safeName.isEmpty) throw Exception('Enter a valid mod name.');
+    final sourceText = generatedSource?.trim() ?? '';
+    final codeMatch = RegExp(r'```(?:cpp|c\+\+)?\\s*([\\s\\S]*?)```', caseSensitive: false).firstMatch(sourceText);
+    final cppSource = codeMatch?.group(1)?.trim() ?? '';
+    final hasCppSource = cppSource.isNotEmpty;
     final manifest = <String, dynamic>{
-      'format': formatId, 'formatVersion': version, 'name': name.trim(),
-      'id': safeName.toLowerCase(), 'version': '1.0.0',
-      'description': description.trim(), 'createdAt': DateTime.now().toUtc().toIso8601String(),
-      'runtime': 'urclaim', 'entrypoint': generatedSource == null ? null : 'AI_GENERATED_SOURCE.md',
-      'status': generatedSource == null ? 'package-only' : 'ai-generated-source',
+      'format': formatId,
+      'formatVersion': version,
+      'name': name.trim(),
+      'id': safeName.toLowerCase(),
+      'version': '1.0.0',
+      'description': description.trim(),
+      'createdAt': DateTime.now().toUtc().toIso8601String(),
+      'runtime': 'geode',
+      'entrypoint': hasCppSource ? 'src/main.cpp' : null,
+      'status': hasCppSource ? 'geode-source-project-not-compiled' : 'generated-specification',
+      'sourceLanguage': hasCppSource ? 'cpp' : null,
     };
     final manifestBytes = utf8.encode(const JsonEncoder.withIndent('  ').convert(manifest));
-    final readmeBytes = utf8.encode('URCLAIM mod package\n\n${name.trim()}\n${description.trim()}\n\n'
-      'This is a valid URCLAIM package container. It does not contain executable mod code yet.\n'
-      'A compatible URCLAIM runtime is required to run mods.\n');
+    final geodeMetadata = <String, dynamic>{
+      'geode': '4.0.0',
+      'gd': {'win': '2.2074', 'android': '2.2074'},
+      'id': safeName.toLowerCase(),
+      'name': name.trim(),
+      'version': '1.0.0',
+      'developer': 'URCLAIM Creator',
+      'description': description.trim(),
+    };
+    final geodeBytes = utf8.encode(const JsonEncoder.withIndent('  ').convert(geodeMetadata));
+    final cmakeText = 'cmake_minimum_required(VERSION 3.21)\\n'
+      'project(${safeName.toLowerCase()} VERSION 1.0.0)\\n'
+      'find_package(Geode REQUIRED)\\n'
+      'add_library(${safeName.toLowerCase()} SHARED src/main.cpp)\\n'
+      'setup_geode_mod(${safeName.toLowerCase()})\\n';
+    final readmeBytes = utf8.encode('URCLAIM Geode mod project\\n\\n${name.trim()}\\n${description.trim()}\\n\\n'
+      'This is generated C++ source, not a compiled .geode binary. Build and test it with the matching Geode SDK and Geometry Dash version.\\n');
     final archive = Archive()
       ..addFile(ArchiveFile('manifest.json', manifestBytes.length, manifestBytes))
-      ..addFile(ArchiveFile('README.txt', readmeBytes.length, readmeBytes));
-    if (generatedSource != null && generatedSource.trim().isNotEmpty) {
-      final sourceBytes = utf8.encode(generatedSource);
+      ..addFile(ArchiveFile('mod.json', geodeBytes.length, geodeBytes))
+      ..addFile(ArchiveFile('CMakeLists.txt', utf8.encode(cmakeText).length, utf8.encode(cmakeText)))
+      ..addFile(ArchiveFile('README.md', readmeBytes.length, readmeBytes));
+    if (sourceText.isNotEmpty) {
+      final sourceBytes = utf8.encode(sourceText);
       archive.addFile(ArchiveFile('AI_GENERATED_SOURCE.md', sourceBytes.length, sourceBytes));
+    }
+    if (hasCppSource) {
+      final cppBytes = utf8.encode(cppSource);
+      archive.addFile(ArchiveFile('src/main.cpp', cppBytes.length, cppBytes));
     }
     final bytes = ZipEncoder().encode(archive);
     final directory = await getApplicationDocumentsDirectory();
