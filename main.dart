@@ -1230,21 +1230,13 @@ class _AccountFormPageState extends State<AccountFormPage> {
 
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
-    if (widget.register) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => AccountEmailVerificationPage(
-            name: _nameController.text.trim(),
-            email: _emailController.text.trim(),
-          ),
-        ),
-      );
-      return;
-    }
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Secure login is not connected yet. No account was signed in.'),
+      SnackBar(
+        content: Text(
+          widget.register
+              ? 'Account registration is not connected yet. No account was created.'
+              : 'Secure login is not connected yet. No account was signed in.',
+        ),
       ),
     );
   }
@@ -1352,135 +1344,6 @@ class _AccountFormPageState extends State<AccountFormPage> {
   }
 }
 
-
-class AccountEmailVerificationPage extends StatefulWidget {
-  const AccountEmailVerificationPage({
-    super.key,
-    required this.name,
-    required this.email,
-  });
-
-  final String name;
-  final String email;
-
-  @override
-  State<AccountEmailVerificationPage> createState() =>
-      _AccountEmailVerificationPageState();
-}
-
-class _AccountEmailVerificationPageState
-    extends State<AccountEmailVerificationPage> {
-  final _codeController = TextEditingController();
-
-  @override
-  void dispose() {
-    _codeController.dispose();
-    super.dispose();
-  }
-
-  void _verifyCode() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Email code verification is not connected yet. No account has been verified.',
-        ),
-      ),
-    );
-  }
-
-  void _resendCode() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Code delivery is not available until the secure email service is connected.',
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('VERIFY EMAIL')),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(22),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Icon(Icons.mark_email_unread_outlined,
-                    color: accentColor, size: 68),
-                const SizedBox(height: 18),
-                const Text(
-                  'CHECK YOUR EMAIL',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
-                ),
-                const SizedBox(height: 10),
-                const Text(
-                  'A verification code will be sent to:',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.white70),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  widget.email,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: accentColor,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                TextField(
-                  controller: _codeController,
-                  keyboardType: TextInputType.number,
-                  maxLength: 6,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 25,
-                    letterSpacing: 10,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  decoration: const InputDecoration(
-                    labelText: '6-DIGIT VERIFICATION CODE',
-                    counterText: '',
-                    prefixIcon: Icon(Icons.lock_outline),
-                  ),
-                ),
-                const SizedBox(height: 18),
-                SizedBox(
-                  height: 52,
-                  child: ElevatedButton(
-                    onPressed: _verifyCode,
-                    child: const Text('VERIFY EMAIL'),
-                  ),
-                ),
-                TextButton(
-                  onPressed: _resendCode,
-                  child: const Text('RESEND CODE'),
-                ),
-                const SizedBox(height: 12),
-                const InfoCard(
-                  title: 'SECURE VERIFICATION NOT CONNECTED',
-                  message:
-                      'This screen is the registration flow preview. It does not send or accept verification codes yet, and it will not create or verify an account. A secure email-code service must be connected before registration can finish.',
-                  icon: Icons.info_outline,
-                ),
-                const SizedBox(height: 12),
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('BACK TO REGISTER'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 class InfoCard extends StatelessWidget {
   const InfoCard({
