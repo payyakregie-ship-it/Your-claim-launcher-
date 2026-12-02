@@ -1269,10 +1269,15 @@ class YourclaimPackageService {
     final manifestFile = archive.files.where((f) => f.name == 'manifest.json' && f.isFile).firstOrNull;
     if (manifestFile == null) throw Exception('This file has no URCLAIM manifest.');
     final manifest = jsonDecode(utf8.decode(manifestFile.content as List<int>));
-    if (manifest is! Map || manifest['format'] != formatId ||
-        manifest['formatVersion'] != version || manifest['runtime'] != 'urclaim') {
+    final runtime = manifest is Map ? manifest['runtime'] : null;
+    if (manifest is! Map ||
+        manifest['format'] != formatId ||
+        manifest['formatVersion'] != version ||
+        !const <String>{'urclaim', 'geode'}.contains(runtime)) {
       throw Exception('Unsupported or invalid .yourclaim package.');
     }
+    // Geode source projects are valid URCLAIM packages too. Importing one
+    // preserves its source files; it does not compile or install the mod.
     final fileName = (picked.name.toLowerCase().endsWith('.yourclaim') ? picked.name : '${picked.name}.yourclaim')
       .replaceAll(RegExp(r'[^A-Za-z0-9_.-]'), '_');
     final directory = await getApplicationDocumentsDirectory();
