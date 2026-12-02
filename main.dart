@@ -1104,7 +1104,7 @@ $request
             style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
         const Text(
-          'Describe a mod and Gemini will generate a design, feature list and Dart source proposal.',
+          'Describe a Geometry Dash mod. Gemini will generate a Geode C++ source proposal and URCLAIM project package.',
           style: TextStyle(color: Colors.white70),
         ),
         const SizedBox(height: 16),
@@ -1238,7 +1238,7 @@ class YourclaimPackageService {
       'find_package(Geode REQUIRED)\n'
       'add_library(${safeName.toLowerCase()} SHARED src/main.cpp)\n'
       'setup_geode_mod(${safeName.toLowerCase()})\n';
-    final readmeBytes = utf8.encode('URCLAIM Geode mod project\\n\\n${name.trim()}\\n${description.trim()}\\n\n'
+    final readmeBytes = utf8.encode('URCLAIM Geode mod project\n\n${name.trim()}\n${description.trim()}\n\n'
       'This is generated C++ source, not a compiled .geode binary. Build and test it with the matching Geode SDK and Geometry Dash version.\n');
     final archive = Archive()
       ..addFile(ArchiveFile('manifest.json', manifestBytes.length, manifestBytes))
