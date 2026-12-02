@@ -29,6 +29,7 @@ jobs:
           mkdir -p lib android/app/src/main/kotlin/com/urclaim/urclaim_launcher
           cp main.dart lib/main.dart
           cp AndroidManifest.xml android/app/src/main/AndroidManifest.xml
+          cp google-services.json android/app/google-services.json
           cat > android/app/src/main/kotlin/com/urclaim/urclaim_launcher/MainActivity.kt <<'EOF'
           package com.urclaim.urclaim_launcher
 
@@ -135,6 +136,31 @@ jobs:
               }
           }
           EOF
+
+      - name: Configure Firebase Gradle plugin
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          settings = Path("android/settings.gradle.kts")
+          settings_text = settings.read_text()
+          marker = 'plugins {'
+          if 'com.google.gms.google-services' not in settings_text:
+              settings_text = settings_text.replace(
+                  marker,
+                  marker + '\\n    id("com.google.gms.google-services") version "4.4.2" apply false',
+                  1,
+              )
+              settings.write_text(settings_text)
+          app_gradle = Path("android/app/build.gradle.kts")
+          app_text = app_gradle.read_text()
+          if 'id("com.google.gms.google-services")' not in app_text:
+              app_text = app_text.replace(
+                  'plugins {',
+                  'plugins {\\n    id("com.google.gms.google-services")',
+                  1,
+              )
+              app_gradle.write_text(app_text)
+          PY
 
       - name: Install dependencies
         run: flutter pub get
