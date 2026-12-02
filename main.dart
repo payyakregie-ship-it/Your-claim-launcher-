@@ -1206,7 +1206,7 @@ class YourclaimPackageService {
     final safeName = name.trim().replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
     if (safeName.isEmpty) throw Exception('Enter a valid mod name.');
     final sourceText = generatedSource?.trim() ?? '';
-    final codeMatch = RegExp(r'```(?:cpp|c\+\+)?\\s*([\\s\\S]*?)```', caseSensitive: false).firstMatch(sourceText);
+    final codeMatch = RegExp(r'```(?:cpp|c\+\+)?\s*([\s\S]*?)```', caseSensitive: false).firstMatch(sourceText);
     final cppSource = codeMatch?.group(1)?.trim() ?? '';
     final hasCppSource = cppSource.isNotEmpty;
     final manifest = <String, dynamic>{
@@ -1233,13 +1233,13 @@ class YourclaimPackageService {
       'description': description.trim(),
     };
     final geodeBytes = utf8.encode(const JsonEncoder.withIndent('  ').convert(geodeMetadata));
-    final cmakeText = 'cmake_minimum_required(VERSION 3.21)\\n'
-      'project(${safeName.toLowerCase()} VERSION 1.0.0)\\n'
-      'find_package(Geode REQUIRED)\\n'
-      'add_library(${safeName.toLowerCase()} SHARED src/main.cpp)\\n'
-      'setup_geode_mod(${safeName.toLowerCase()})\\n';
-    final readmeBytes = utf8.encode('URCLAIM Geode mod project\\n\\n${name.trim()}\\n${description.trim()}\\n\\n'
-      'This is generated C++ source, not a compiled .geode binary. Build and test it with the matching Geode SDK and Geometry Dash version.\\n');
+    final cmakeText = 'cmake_minimum_required(VERSION 3.21)\n'
+      'project(${safeName.toLowerCase()} VERSION 1.0.0)\n'
+      'find_package(Geode REQUIRED)\n'
+      'add_library(${safeName.toLowerCase()} SHARED src/main.cpp)\n'
+      'setup_geode_mod(${safeName.toLowerCase()})\n';
+    final readmeBytes = utf8.encode('URCLAIM Geode mod project\\n\\n${name.trim()}\\n${description.trim()}\\n\n'
+      'This is generated C++ source, not a compiled .geode binary. Build and test it with the matching Geode SDK and Geometry Dash version.\n');
     final archive = Archive()
       ..addFile(ArchiveFile('manifest.json', manifestBytes.length, manifestBytes))
       ..addFile(ArchiveFile('mod.json', geodeBytes.length, geodeBytes))
