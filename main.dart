@@ -1,4 +1,9 @@
 import 'dart:convert';
+import 'dart:io';
+
+import 'package:archive/archive.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -1187,6 +1192,68 @@ class _AiCreatorPageState extends State<AiCreatorPage> {
   }
 }
 
+
+class YourclaimPackageService {
+  static const formatId = 'yourclaim.mod';
+  static const version = 1;
+
+  static Future<File> createPackage({required String name, required String description}) async {
+    final safeName = name.trim().replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+    if (safeName.isEmpty) throw Exception('Enter a valid mod name.');
+    final manifest = <String, dynamic>{
+      'format': formatId, 'formatVersion': version, 'name': name.trim(),
+      'id': safeName.toLowerCase(), 'version': '1.0.0',
+      'description': description.trim(), 'createdAt': DateTime.now().toUtc().toIso8601String(),
+      'runtime': 'urclaim', 'entrypoint': null, 'status': 'package-only',
+    };
+    final manifestBytes = utf8.encode(const JsonEncoder.withIndent('  ').convert(manifest));
+    final readmeBytes = utf8.encode('URCLAIM mod package\n\n${name.trim()}\n${description.trim()}\n\n'
+      'This is a valid URCLAIM package container. It does not contain executable mod code yet.\n'
+      'A compatible URCLAIM runtime is required to run mods.\n');
+    final archive = Archive()
+      ..addFile(ArchiveFile('manifest.json', manifestBytes.length, manifestBytes))
+      ..addFile(ArchiveFile('README.txt', readmeBytes.length, readmeBytes));
+    final bytes = ZipEncoder().encode(archive);
+    if (bytes == null) throw Exception('Could not create package archive.');
+    final directory = await getApplicationDocumentsDirectory();
+    final folder = Directory('${directory.path}/yourclaim_mods');
+    await folder.create(recursive: true);
+    final file = File('${folder.path}/$safeName.yourclaim');
+    await file.writeAsBytes(bytes, flush: true);
+    return file;
+  }
+
+  static Future<File> importPackage(PlatformFile picked) async {
+    final bytes = picked.bytes ?? (picked.path == null ? null : await File(picked.path!).readAsBytes());
+    if (bytes == null) throw Exception('Could not read the selected file.');
+    final archive = ZipDecoder().decodeBytes(bytes, verify: true);
+    final manifestFile = archive.files.where((f) => f.name == 'manifest.json' && f.isFile).firstOrNull;
+    if (manifestFile == null) throw Exception('This file has no URCLAIM manifest.');
+    final manifest = jsonDecode(utf8.decode(manifestFile.content as List<int>));
+    if (manifest is! Map || manifest['format'] != formatId ||
+        manifest['formatVersion'] != version || manifest['runtime'] != 'urclaim') {
+      throw Exception('Unsupported or invalid .yourclaim package.');
+    }
+    final fileName = (picked.name.toLowerCase().endsWith('.yourclaim') ? picked.name : '${picked.name}.yourclaim')
+      .replaceAll(RegExp(r'[^A-Za-z0-9_.-]'), '_');
+    final directory = await getApplicationDocumentsDirectory();
+    final folder = Directory('${directory.path}/yourclaim_mods');
+    await folder.create(recursive: true);
+    final destination = File('${folder.path}/$fileName');
+    await destination.writeAsBytes(bytes, flush: true);
+    return destination;
+  }
+
+  static Future<void> exportPackage(File file) async {
+    if (!await file.exists()) throw Exception('The package file is missing.');
+    await FilePicker.platform.saveFile(
+      dialogTitle: 'Export URCLAIM mod',
+      fileName: file.uri.pathSegments.last,
+      bytes: await file.readAsBytes(),
+    );
+  }
+}
+
 class MyModsPage extends StatefulWidget {
   const MyModsPage({super.key});
 
@@ -1194,20 +1261,77 @@ class MyModsPage extends StatefulWidget {
   State<MyModsPage> createState() => _MyModsPageState();
 }
 
+
 class _MyModsPageState extends State<MyModsPage> {
+  static const packagesKey = 'urclaim_package_files_v1';
   List<String> savedMods = [];
+  List<String> packagePaths = [];
   bool loading = true;
 
   @override
-  void initState() {
-    super.initState();
-    _load();
-  }
+  void initState() { super.initState(); _load(); }
 
   Future<void> _load() async {
     final values = await LocalLauncherData.readList(LocalLauncherData.modsKey);
+    final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
-    setState(() { savedMods = values; loading = false; });
+    setState(() {
+      savedMods = values;
+      packagePaths = prefs.getStringList(packagesKey) ?? <String>[];
+      loading = false;
+    });
+  }
+
+  Future<void> _rememberPackage(File file) async {
+    final prefs = await SharedPreferences.getInstance();
+    final paths = [...packagePaths.where((p) => p != file.path), file.path];
+    await prefs.setStringList(packagesKey, paths);
+    final label = file.uri.pathSegments.last.replaceAll('.yourclaim', '');
+    final names = [...savedMods.where((n) => n != label), label];
+    await LocalLauncherData.writeList(LocalLauncherData.modsKey, names);
+    if (mounted) setState(() { packagePaths = paths; savedMods = names; });
+  }
+
+  Future<void> _createPackage() async {
+    final nameController = TextEditingController();
+    final descriptionController = TextEditingController();
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: panelColor,
+        title: const Text('CREATE .YOURCLAIM PACKAGE'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: nameController, decoration: const InputDecoration(labelText: 'Mod name')),
+          TextField(controller: descriptionController, decoration: const InputDecoration(labelText: 'Description')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('CANCEL')),
+          ElevatedButton(onPressed: () => Navigator.pop(context, true), child: const Text('CREATE')),
+        ],
+      ),
+    );
+    if (result != true) { nameController.dispose(); descriptionController.dispose(); return; }
+    try {
+      final file = await YourclaimPackageService.createPackage(name: nameController.text, description: descriptionController.text);
+      await _rememberPackage(file);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Created ${file.uri.pathSegments.last}')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Package error: $e')));
+    } finally {
+      nameController.dispose(); descriptionController.dispose();
+    }
+  }
+
+  Future<void> _importPackage() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: ['yourclaim'], withData: true);
+      if (result == null || result.files.isEmpty) return;
+      final file = await YourclaimPackageService.importPackage(result.files.single);
+      await _rememberPackage(file);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Imported ${file.uri.pathSegments.last}')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Import failed: $e')));
+    }
   }
 
   Future<void> _remove(String name) async {
@@ -1216,38 +1340,50 @@ class _MyModsPageState extends State<MyModsPage> {
     if (mounted) setState(() => savedMods = values);
   }
 
+  Future<void> _export(String path) async {
+    try {
+      await YourclaimPackageService.exportPackage(File(path));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Export completed.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Export failed: $e')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (loading) return const Center(child: CircularProgressIndicator());
-    if (savedMods.isEmpty) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: InfoCard(
-            title: 'MY MODS',
-            message: 'No saved listings yet. Open Mod Store and tap a listing to add it here.',
-            icon: Icons.extension_outlined,
-          ),
-        ),
-      );
-    }
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text('SAVED MOD LISTINGS', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 8),
-        ...savedMods.map((name) => Card(
-          color: panelColor,
-          child: ListTile(
-            leading: const Icon(Icons.extension, color: accentColor),
+        const Text('URCLAIM PACKAGE MANAGER', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 6),
+        const Text('Create, import and export .yourclaim package files. Packages are validated before import.'),
+        const SizedBox(height: 12),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          ElevatedButton.icon(onPressed: _createPackage, icon: const Icon(Icons.add_box), label: const Text('CREATE PACKAGE')),
+          OutlinedButton.icon(onPressed: _importPackage, icon: const Icon(Icons.file_open), label: const Text('IMPORT .YOURCLAIM')),
+        ]),
+        const SizedBox(height: 18),
+        const Text('PACKAGE FILES', style: TextStyle(fontWeight: FontWeight.bold)),
+        if (packagePaths.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('No .yourclaim packages yet.')),
+        ...packagePaths.map((path) {
+          final name = path.split(Platform.pathSeparator).last;
+          return Card(color: panelColor, child: ListTile(
+            leading: const Icon(Icons.inventory_2_outlined, color: accentColor),
             title: Text(name),
-            subtitle: const Text('Saved locally — not installed into Geode'),
-            trailing: IconButton(
-              icon: const Icon(Icons.delete_outline),
-              onPressed: () => _remove(name),
-            ),
-          ),
-        )),
+            subtitle: const Text('Validated package container — not yet executable'),
+            trailing: IconButton(icon: const Icon(Icons.ios_share), onPressed: () => _export(path)),
+          ));
+        }),
+        const SizedBox(height: 18),
+        const Text('SAVED MOD LISTINGS', style: TextStyle(fontWeight: FontWeight.bold)),
+        if (savedMods.isEmpty) const Padding(padding: EdgeInsets.symmetric(vertical: 12), child: Text('No saved listings yet.')),
+        ...savedMods.map((name) => Card(color: panelColor, child: ListTile(
+          leading: const Icon(Icons.extension, color: accentColor),
+          title: Text(name),
+          subtitle: const Text('Saved listing — not necessarily an installed runnable mod'),
+          trailing: IconButton(icon: const Icon(Icons.delete_outline), onPressed: () => _remove(name)),
+        ))),
       ],
     );
   }
