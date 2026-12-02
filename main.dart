@@ -1253,20 +1253,93 @@ class _MyModsPageState extends State<MyModsPage> {
   }
 }
 
-class CommunityPage extends StatelessWidget {
+class CommunityPage extends StatefulWidget {
   const CommunityPage({super.key});
 
   @override
-  Widget build(BuildContext context) => const Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: InfoCard(
-            title: 'COMMUNITY',
-            message: 'Community posts and sharing require an online service and user accounts.',
-            icon: Icons.people_outline,
+  State<CommunityPage> createState() => _CommunityPageState();
+}
+
+class _CommunityPageState extends State<CommunityPage> {
+  final controller = TextEditingController();
+  List<String> posts = [];
+  bool loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final values = await LocalLauncherData.readList(LocalLauncherData.postsKey);
+    if (!mounted) return;
+    setState(() { posts = values; loading = false; });
+  }
+
+  Future<void> _savePost() async {
+    final value = controller.text.trim();
+    if (value.isEmpty) return;
+    if (value.length > 400) return;
+    final values = [value, ...posts];
+    await LocalLauncherData.writeList(LocalLauncherData.postsKey, values);
+    if (!mounted) return;
+    setState(() { posts = values; controller.clear(); });
+  }
+
+  Future<void> _deletePost(int index) async {
+    final values = [...posts]..removeAt(index);
+    await LocalLauncherData.writeList(LocalLauncherData.postsKey, values);
+    if (mounted) setState(() => posts = values);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text('COMMUNITY WALL', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+        const Text('Your posts are saved on this device only; other players cannot see them yet.',
+            style: TextStyle(color: Colors.white70)),
+        const SizedBox(height: 12),
+        TextField(
+          controller: controller,
+          maxLength: 400,
+          maxLines: 3,
+          decoration: const InputDecoration(hintText: 'Write a community update...'),
+        ),
+        SizedBox(
+          width: double.infinity,
+          child: ElevatedButton.icon(
+            onPressed: _savePost,
+            icon: const Icon(Icons.save_outlined),
+            label: const Text('SAVE POST'),
           ),
         ),
-      );
+        const SizedBox(height: 16),
+        if (loading) const Center(child: CircularProgressIndicator()),
+        if (!loading && posts.isEmpty)
+          const Text('No posts yet.', style: TextStyle(color: Colors.white60)),
+        ...posts.asMap().entries.map((entry) => Card(
+          color: panelColor,
+          child: ListTile(
+            leading: const Icon(Icons.forum_outlined, color: accentColor),
+            title: Text(entry.value),
+            trailing: IconButton(
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () => _deletePost(entry.key),
+            ),
+          ),
+        )),
+      ],
+    );
+  }
 }
 
 class AccountPage extends StatelessWidget {
