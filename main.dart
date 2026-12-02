@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:firebase_ai/firebase_ai.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1900,7 +1901,20 @@ class AccountPage extends StatelessWidget {
                 onTap: () => Navigator.push(context,
                     MaterialPageRoute(builder: (_) => const AccountFormPage(register: false))),
               ),
-            ] else
+            ] else ...[
+              Card(
+                color: panelColor,
+                child: ListTile(
+                  leading: const Icon(Icons.workspace_premium, color: Colors.amber),
+                  title: const Text('URcLAiMM? CREATOR',
+                      style: TextStyle(fontWeight: FontWeight.w900)),
+                  subtitle: const Text('Check or activate verified Creator access'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => const CreatorAccessPage())),
+                ),
+              ),
+              const SizedBox(height: 12),
               Card(
                 color: panelColor,
                 child: ListTile(
@@ -1911,6 +1925,7 @@ class AccountPage extends StatelessWidget {
                   },
                 ),
               ),
+            ],
             const SizedBox(height: 24),
             const InfoCard(
               title: 'VERSION',
@@ -1944,6 +1959,137 @@ class AccountPage extends StatelessWidget {
         subtitle: Text(subtitle, style: const TextStyle(color: Colors.white70)),
         trailing: const Icon(Icons.chevron_right),
         onTap: onTap,
+      ),
+    );
+  }
+}
+
+class CreatorAccessPage extends StatefulWidget {
+  const CreatorAccessPage({super.key});
+
+  @override
+  State<CreatorAccessPage> createState() => _CreatorAccessPageState();
+}
+
+class _CreatorAccessPageState extends State<CreatorAccessPage> {
+  final _setupCodeController = TextEditingController();
+  bool _busy = false;
+  bool _isCreator = false;
+  String? _status;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshRole();
+  }
+
+  @override
+  void dispose() {
+    _setupCodeController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refreshRole() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+    try {
+      final token = await user.getIdTokenResult(true);
+      if (!mounted) return;
+      setState(() {
+        _isCreator = token.claims?['urclaimRole'] == 'creator';
+        _status = _isCreator
+            ? 'Firebase verified this account as Creator.'
+            : 'This account is signed in, but Firebase has not assigned Creator permissions yet.';
+      });
+    } catch (error) {
+      if (mounted) setState(() => _status = 'Could not check Creator permissions: $error');
+    }
+  }
+
+  Future<void> _activate() async {
+    if (_busy || _setupCodeController.text.trim().isEmpty) return;
+    setState(() { _busy = true; _status = null; });
+    try {
+      final callable = FirebaseFunctions.instance.httpsCallable('activateCreator');
+      await callable.call(<String, dynamic>{'setupCode': _setupCodeController.text.trim()});
+      _setupCodeController.clear();
+      await _refreshRole();
+      if (mounted && _isCreator) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Creator access verified!')),
+        );
+      }
+    } on FirebaseFunctionsException catch (error) {
+      if (mounted) setState(() => _status = error.message ?? 'Creator activation failed (${error.code}).');
+    } catch (error) {
+      if (mounted) setState(() => _status = 'Creator activation failed: $error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('URcLAiMM? CREATOR')),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          const Icon(Icons.workspace_premium, color: Colors.amber, size: 64),
+          const SizedBox(height: 12),
+          const Text('URcLAiMM? CREATOR',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 10),
+          Card(
+            color: panelColor,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(_status ?? 'Checking Firebase Creator permissions...',
+                  textAlign: TextAlign.center),
+            ),
+          ),
+          if (_isCreator) ...[
+            const SizedBox(height: 12),
+            const InfoCard(
+              title: 'CREATOR ACCESS ACTIVE',
+              message: 'This account has the verified urclaimRole=creator permission.',
+              icon: Icons.verified,
+            ),
+          ] else ...[
+            const SizedBox(height: 16),
+            const Text('CREATOR ACTIVATION',
+                style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            const Text(
+              'Enter the private setup code only after the URCLAIM Firebase administrator has deployed the secure activation function. Never share this code.',
+              style: TextStyle(color: Colors.white70),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _setupCodeController,
+              obscureText: true,
+              decoration: const InputDecoration(
+                labelText: 'PRIVATE CREATOR SETUP CODE',
+                prefixIcon: Icon(Icons.key),
+              ),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: _busy ? null : _activate,
+                child: _busy
+                    ? const CircularProgressIndicator(strokeWidth: 2)
+                    : const Text('VERIFY CREATOR ACCESS'),
+              ),
+            ),
+            TextButton(
+              onPressed: _busy ? null : _refreshRole,
+              child: const Text('REFRESH PERMISSIONS'),
+            ),
+          ],
+        ],
       ),
     );
   }
