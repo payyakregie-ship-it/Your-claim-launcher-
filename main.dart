@@ -1201,7 +1201,7 @@ class _AiCreatorPageState extends State<AiCreatorPage> {
       final prompt = '''
 You are generating a complete URCLAIM .yourclaim source-project for a Geometry Dash Geode mod targeting Android32, Geometry Dash Android 2.2081, and Geode SDK 5.11.2.
 Return a concise project summary, feature list, and setup notes, followed by exactly one fenced C++ code block containing a complete src/main.cpp.
-The source must include the correct Geode headers, a valid Geode entry point or \$modify hook appropriate to the requested feature, and compile-safe code. Use only documented public Geode SDK APIs you are confident exist. Do not add custom data members directly to a $modify class; use struct Fields where needed. If the requested feature cannot be implemented confidently, create a safe minimal working scaffold and clearly mark the missing part as TODO rather than inventing APIs. Do not claim it has been compiled or tested. Do not generate code that steals data, bypasses security, harms devices, or accesses accounts without permission.
+The source must include the correct Geode headers, a valid Geode entry point or \$modify hook appropriate to the requested feature, and compile-safe code. Use only documented public Geode SDK APIs you are confident exist. Do not add custom data members directly to a \$modify class; use struct Fields where needed. If the requested feature cannot be implemented confidently, create a safe minimal working scaffold and clearly mark the missing part as TODO rather than inventing APIs. Do not claim it has been compiled or tested. Do not generate code that steals data, bypasses security, harms devices, or accesses accounts without permission.
 User's mod request:
 $request
 ''';
