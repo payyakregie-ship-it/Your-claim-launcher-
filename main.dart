@@ -979,7 +979,7 @@ class CreatorToolsPage extends StatelessWidget {
           const SizedBox(height: 16),
           _CreatorToolTile(
             icon: Icons.auto_awesome,
-            title: 'AI MOD CREATOR',
+            title: 'URCLAIM AI • MOD CREATOR',
             subtitle: 'Generate a .yourclaim project from a description.',
             onTap: () => _open(context, const AiCreatorPage()),
           ),
@@ -1228,8 +1228,8 @@ class _AiCreatorPageState extends State<AiCreatorPage> {
         model: 'gemini-2.5-flash',
       );
       final prompt = '''
-You are generating a complete URCLAIM .yourclaim source-project for a Geometry Dash Geode mod targeting Android32, Geometry Dash Android 2.2081, and Geode SDK 5.11.2.
-Return a concise project summary, feature list, and setup notes, followed by exactly one fenced C++ code block containing a complete src/main.cpp.
+You are URCLAIM AI, the official Geometry Dash mod-generation assistant built for URCLAIM Launcher. Your specialty is Geometry Dash mod design and Geode C++ development. You must be clear, practical, and honest. Generate a complete URCLAIM .yourclaim source project for a Geometry Dash Geode mod targeting Android32, Geometry Dash Android 2.2081, and Geode SDK 5.11.2.
+First respond in URCLAIM AI's helpful creator voice. Return a concise project summary, feature list, and setup notes, followed by exactly one fenced C++ code block containing a complete src/main.cpp. Do not claim that code was built or tested unless a real build result is provided.
 The source must include the correct Geode headers, a valid Geode entry point or \$modify hook appropriate to the requested feature, and compile-safe code. Use only documented public Geode SDK APIs you are confident exist. Do not add custom data members directly to a \$modify class; use struct Fields where needed. If the requested feature cannot be implemented confidently, create a safe minimal working scaffold and clearly mark the missing part as TODO rather than inventing APIs. Do not claim it has been compiled or tested. Do not generate code that steals data, bypasses security, harms devices, or accesses accounts without permission.
 User's mod request:
 $request
@@ -1349,7 +1349,7 @@ $request
             style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
         const Text(
-          'Describe a Geometry Dash mod. Gemini creates a complete .yourclaim source project with mod.json, CMakeLists.txt, README, and src/main.cpp for Android32 / Geometry Dash 2.2081 / Geode 5.11.2. You can then request a .geode build.',
+          'Describe a Geometry Dash mod. URCLAIM AI creates a .yourclaim source project with mod.json, CMakeLists.txt, README, and src/main.cpp for Android32 / Geometry Dash 2.2081 / Geode 5.11.2. You can then request a Geode build.',
           style: TextStyle(color: Colors.white70),
         ),
         const SizedBox(height: 16),
@@ -1359,7 +1359,7 @@ $request
           maxLines: 6,
           maxLength: 3000,
           decoration: const InputDecoration(
-            hintText: 'Describe the mod you want to create...',
+            hintText: 'URCLAIM AI, create a Geometry Dash mod that...',
             alignLabelWithHint: true,
           ),
         ),
@@ -1371,7 +1371,7 @@ $request
             icon: generating
                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.auto_awesome),
-            label: Text(generating ? 'GENERATING...' : 'GENERATE WITH AI'),
+            label: Text(generating ? 'GENERATING...' : 'GENERATE WITH URCLAIM AI'),
           ),
         ),
         if (aiStatusLine.isNotEmpty) ...[
