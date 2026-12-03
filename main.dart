@@ -1058,12 +1058,9 @@ class _AiCreatorPageState extends State<AiCreatorPage> {
         model: 'gemini-2.5-flash',
       );
       final prompt = '''
-You are an assistant generating a starter native Geode Android mod project for Geometry Dash.
-Return:
-- A mod title, lowercase mod ID, version 1.0.0, and concise description.
-- A feature list and setup notes.
-- Exactly one fenced C++ code block containing the proposed src/main.cpp.
-Use only documented public Geode SDK APIs you are confident exist. If an API is uncertain or a requested feature cannot be implemented with the available SDK context, leave a clearly marked TODO rather than inventing an API. Do not claim it has been compiled or tested. Do not generate code that steals data, bypasses security, harms devices, or accesses accounts without permission.
+You are generating a complete URCLAIM .yourclaim source-project for a Geometry Dash Geode mod targeting Android32, Geometry Dash Android 2.2081, and Geode SDK 5.11.2.
+Return a concise project summary, feature list, and setup notes, followed by exactly one fenced C++ code block containing a complete src/main.cpp.
+The source must include the correct Geode headers, a valid Geode entry point or $modify hook appropriate to the requested feature, and compile-safe code. Use only documented public Geode SDK APIs you are confident exist. Do not add custom data members directly to a $modify class; use struct Fields where needed. If the requested feature cannot be implemented confidently, create a safe minimal working scaffold and clearly mark the missing part as TODO rather than inventing APIs. Do not claim it has been compiled or tested. Do not generate code that steals data, bypasses security, harms devices, or accesses accounts without permission.
 User's mod request:
 $request
 ''';
@@ -1176,7 +1173,7 @@ $request
             style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
         const Text(
-          'Describe a Geometry Dash mod. Gemini generates Geode C++ source. You can request an Android32 .geode build from the URCLAIM build service.',
+          'Describe a Geometry Dash mod. Gemini creates a complete .yourclaim source project with mod.json, CMakeLists.txt, README, and src/main.cpp for Android32 / Geometry Dash 2.2081 / Geode 5.11.2. You can then request a .geode build.',
           style: TextStyle(color: Colors.white70),
         ),
         const SizedBox(height: 16),
@@ -1279,7 +1276,7 @@ $request
             Card(color: panelColor, child: ListTile(leading: const Icon(Icons.check_circle, color: Colors.green), title: const Text('YOUR .YOURCLAIM FILE IS READY'), subtitle: Text(generatedPackagePath!.split('/').last))),
           const InfoCard(
             title: 'GEODE PROJECT SOURCE',
-            message: 'The .yourclaim file is a source project. Use BUILD EXECUTABLE .GEODE MOD to send its C++ source to the Android32 Geode build workflow. A successful build creates a .geode artifact; install it through Geode and test it before relying on it.',
+            message: 'The .yourclaim file contains an editable Geode project: manifest.json, mod.json, CMakeLists.txt, README.md, AI_GENERATED_SOURCE.md, and src/main.cpp. Use BUILD EXECUTABLE .GEODE MOD to request an Android32 build. A successful build creates a .geode artifact; install it through Geode and test it before relying on it.',
             icon: Icons.info_outline,
           ),
         ],
@@ -1334,8 +1331,8 @@ class YourclaimPackageService {
     };
     final manifestBytes = utf8.encode(const JsonEncoder.withIndent('  ').convert(manifest));
     final geodeMetadata = <String, dynamic>{
-      'geode': '4.0.0',
-      'gd': {'win': '2.2074', 'android': '2.2074'},
+      'geode': '5.11.2',
+      'gd': {'android': '2.2081'},
       'id': safeName.toLowerCase(),
       'name': name.trim(),
       'version': '1.0.0',
@@ -1349,7 +1346,8 @@ class YourclaimPackageService {
       'add_library(${safeName.toLowerCase()} SHARED src/main.cpp)\n'
       'setup_geode_mod(${safeName.toLowerCase()})\n';
     final readmeBytes = utf8.encode('URCLAIM Geode mod project\n\n${name.trim()}\n${description.trim()}\n\n'
-      'This is generated C++ source, not a compiled .geode binary. Build and test it with the matching Geode SDK and Geometry Dash version.\n');
+      'Project target: Android32, Geometry Dash Android 2.2081, Geode SDK 5.11.2.\n'
+      'The src/main.cpp file is AI-generated source. This .yourclaim archive is an editable project, not a compiled .geode binary. Build and test it with the matching Geode SDK before installing.\n');
     final archive = Archive()
       ..addFile(ArchiveFile('manifest.json', manifestBytes.length, manifestBytes))
       ..addFile(ArchiveFile('mod.json', geodeBytes.length, geodeBytes))
