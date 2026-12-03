@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'package:firebase_ai/firebase_ai.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -1004,6 +1005,9 @@ class _AiCreatorPageState extends State<AiCreatorPage> {
   String generatedMod = '';
   String? generatedPackagePath;
   String? generationError;
+  bool buildingExecutable = false;
+  String? executableBuildUrl;
+  String? executableBuildError;
 
   @override
   void initState() {
@@ -1102,6 +1106,43 @@ $request
     }
   }
 
+  Future<void> buildExecutableMod() async {
+    if (buildingExecutable || generatedMod.isEmpty) return;
+    final match = RegExp(r'```(?:cpp|c\\+\\+)?\\s*([\\s\\S]*?)```', caseSensitive: false)
+        .firstMatch(generatedMod);
+    final cppSource = match?.group(1)?.trim() ?? '';
+    if (cppSource.isEmpty) {
+      setState(() => executableBuildError = 'The AI response did not contain a C++ source block. Generate the mod again.');
+      return;
+    }
+
+    setState(() {
+      buildingExecutable = true;
+      executableBuildError = null;
+      executableBuildUrl = null;
+    });
+    try {
+      final callable = FirebaseFunctions.instance.httpsCallable('requestGeodeBuild');
+      final result = await callable.call(<String, dynamic>{'cppSource': cppSource});
+      final data = Map<String, dynamic>.from(result.data as Map);
+      if (!mounted) return;
+      setState(() {
+        executableBuildUrl = data['workflowUrl'] as String?;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Executable Geode build queued. Check the build page for the result.')),
+      );
+    } on FirebaseFunctionsException catch (error) {
+      if (!mounted) return;
+      setState(() => executableBuildError = error.message ?? error.code);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => executableBuildError = error.toString());
+    } finally {
+      if (mounted) setState(() => buildingExecutable = false);
+    }
+  }
+
   Future<void> saveGeneratedIdea(String request) async {
     if (ideas.contains(request)) return;
     final updated = [request, ...ideas];
@@ -1135,7 +1176,7 @@ $request
             style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
         const Text(
-          'Describe a Geometry Dash mod. Gemini will generate a Geode C++ source proposal and URCLAIM project package.',
+          'Describe a Geometry Dash mod. Gemini generates Geode C++ source. You can request an Android32 .geode build from the URCLAIM build service.',
           style: TextStyle(color: Colors.white70),
         ),
         const SizedBox(height: 16),
@@ -1196,11 +1237,49 @@ $request
               label: const Text('DOWNLOAD .YOURCLAIM FILE'),
             ),
           ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: buildingExecutable ? null : buildExecutableMod,
+              icon: buildingExecutable
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.build_circle_outlined),
+              label: Text(buildingExecutable ? 'STARTING ANDROID32 BUILD...' : 'BUILD EXECUTABLE .GEODE MOD'),
+            ),
+          ),
+          if (executableBuildError != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text('Build request error: $executableBuildError', style: const TextStyle(color: Colors.orangeAccent)),
+            ),
+          if (executableBuildUrl != null)
+            Card(
+              color: panelColor,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('BUILD QUEUED', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.greenAccent)),
+                    const SizedBox(height: 6),
+                    const Text('Open this GitHub Actions page. When the run succeeds, download the URCLAIM-EXECUTABLE-GEODE-MOD artifact.'),
+                    const SizedBox(height: 8),
+                    SelectableText(executableBuildUrl!),
+                    TextButton.icon(
+                      onPressed: () => Clipboard.setData(ClipboardData(text: executableBuildUrl!)),
+                      icon: const Icon(Icons.copy),
+                      label: const Text('COPY BUILD LINK'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           if (generatedPackagePath != null)
             Card(color: panelColor, child: ListTile(leading: const Icon(Icons.check_circle, color: Colors.green), title: const Text('YOUR .YOURCLAIM FILE IS READY'), subtitle: Text(generatedPackagePath!.split('/').last))),
           const InfoCard(
             title: 'GEODE PROJECT SOURCE',
-            message: 'The AI creates a .yourclaim project package automatically. Download it to get the generated Geode C++ source and project files. It still needs to be compiled and tested with the matching Geode SDK before installation in Geometry Dash.',
+            message: 'The .yourclaim file is a source project. Use BUILD EXECUTABLE .GEODE MOD to send its C++ source to the Android32 Geode build workflow. A successful build creates a .geode artifact; install it through Geode and test it before relying on it.',
             icon: Icons.info_outline,
           ),
         ],
