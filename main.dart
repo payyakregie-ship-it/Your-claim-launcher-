@@ -1163,6 +1163,7 @@ class _AiCreatorPageState extends State<AiCreatorPage> {
     'NO',
     'FAILD',
     'BAD WORD MY CREATOR',
+    'NICE',
     'NOOOOOO',
     'OK F### YOU',
   ];
