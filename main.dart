@@ -1108,7 +1108,7 @@ $request
 
   Future<void> buildExecutableMod() async {
     if (buildingExecutable || generatedMod.isEmpty) return;
-    final match = RegExp(r'```(?:cpp|c\\+\\+)?\\s*([\\s\\S]*?)```', caseSensitive: false)
+    final match = RegExp(r'```(?:cpp|c\+\+)?\s*([\s\S]*?)```', caseSensitive: false)
         .firstMatch(generatedMod);
     final cppSource = match?.group(1)?.trim() ?? '';
     if (cppSource.isEmpty) {
