@@ -1143,7 +1143,34 @@ class _AiCreatorPageState extends State<AiCreatorPage> {
   List<String> ideas = [];
   bool loadingIdeas = true;
   bool generating = false;
+  String aiStatusLine = '';
   String generatedMod = '';
+
+  static const List<String> _workingLines = [
+    'OK SIR YES SIR',
+    'OK NICE',
+    "LET'S WORK",
+    'OFF',
+  ];
+
+  static const List<String> _successLines = [
+    'OK NICE',
+    'NICE',
+    'SIR YES SIR',
+  ];
+
+  static const List<String> _failureLines = [
+    'NO',
+    'FAILD',
+    'BAD WORD MY CREATOR',
+    'NOOOOOO',
+    'OK F### YOU',
+  ];
+
+  String _pickLine(List<String> lines) {
+    final index = DateTime.now().microsecondsSinceEpoch % lines.length;
+    return lines[index];
+  }
   String? generatedPackagePath;
   String? generationError;
   bool buildingExecutable = false;
@@ -1191,6 +1218,7 @@ class _AiCreatorPageState extends State<AiCreatorPage> {
     }
     setState(() {
       generating = true;
+      aiStatusLine = _pickLine(_workingLines);
       generatedMod = '';
       generationError = null;
     });
@@ -1211,7 +1239,11 @@ $request
         throw Exception('The AI returned an empty response. Please try again.');
       }
       if (!mounted) return;
-      setState(() { generatedMod = textResult; generatedPackagePath = null; });
+      setState(() {
+        generatedMod = textResult;
+        generatedPackagePath = null;
+        aiStatusLine = _pickLine(_successLines);
+      });
       await saveGeneratedIdea(request);
       final packageName = 'URCLAIM_${DateTime.now().millisecondsSinceEpoch}';
       final packageFile = await YourclaimPackageService.createPackage(
@@ -1233,11 +1265,13 @@ $request
       if (!mounted) return;
       setState(() {
         generationError = error.message;
+        aiStatusLine = _pickLine(_failureLines);
       });
     } catch (error) {
       if (!mounted) return;
       setState(() {
         generationError = error.toString();
+        aiStatusLine = _pickLine(_failureLines);
       });
     } finally {
       if (mounted) setState(() { generating = false; });
@@ -1339,6 +1373,17 @@ $request
             label: Text(generating ? 'GENERATING...' : 'GENERATE WITH AI'),
           ),
         ),
+        if (aiStatusLine.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Text(
+            aiStatusLine,
+            style: TextStyle(
+              color: generationError == null ? Colors.amberAccent : Colors.orangeAccent,
+              fontSize: 17,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ],
         if (generationError != null) ...[
           const SizedBox(height: 12),
           Card(
