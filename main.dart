@@ -1151,12 +1151,29 @@ class _AiCreatorPageState extends State<AiCreatorPage> {
     'OK NICE',
     "LET'S WORK",
     'OFF',
+    'URCLAIM AI IS THINKING...',
+    'IDEA RECEIVED. LET ME BUILD THIS.',
+    'LOADING THE GEOMETRY DASH KNOWLEDGE...',
+    'TIME TO TURN THAT IDEA INTO CODE.',
+    'CHECKING THE ANDROID32 TARGET...',
+    'ONE MOD COMING RIGHT UP.',
+    'LET ME COOK.',
+    'BUILD MODE: ACTIVATED.',
   ];
 
   static const List<String> _successLines = [
     'OK NICE',
     'NICE',
     'SIR YES SIR',
+    'WE GOT A PROJECT!',
+    'CODE GENERATED. YOUR NEXT MOVE, CREATOR.',
+    'THAT IDEA IS NOW A PROJECT.',
+    'CLEAN BUILD PLAN. LET\'S GO!',
+    'URCLAIM AI DELIVERS!',
+    'ANOTHER MOD IDEA BROUGHT TO LIFE.',
+    'MISSION COMPLETE... FOR THIS STEP!',
+    'NICE WORK. TEST IT BEFORE INSTALLING.',
+    'THE SOURCE IS READY. TIME FOR A REAL BUILD.',
   ];
 
   static const List<String> _failureLines = [
@@ -1166,6 +1183,14 @@ class _AiCreatorPageState extends State<AiCreatorPage> {
     'NICE',
     'NOOOOOO',
     'OK F### YOU',
+    'OOPS. THE CODE DID NOT COOPERATE.',
+    'BUG DETECTED. LET ME CHECK THAT.',
+    'THAT DID NOT WORK. TRYING TO UNDERSTAND WHY.',
+    'BUILD FAILED. WE CAN LEARN FROM THIS.',
+    'UH-OH. SOMETHING WENT WRONG.',
+    'NOT THIS TIME. CHECK THE ERROR DETAILS.',
+    'I NEED A FIX BEFORE THIS MOD CAN WORK.',
+    'ERROR FOUND. BACK TO THE CODE!',
   ];
 
   String _pickLine(List<String> lines) {
