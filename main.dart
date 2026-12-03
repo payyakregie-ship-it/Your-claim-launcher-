@@ -563,6 +563,52 @@ class HomePage extends StatelessWidget {
     }
   }
 
+  Future<void> _showCreatorAccess(BuildContext context) async {
+    final controller = TextEditingController();
+    final unlocked = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: panelColor,
+        title: const Text('CREATOR ACCESS'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          obscureText: true,
+          autocorrect: false,
+          enableSuggestions: false,
+          decoration: const InputDecoration(
+            labelText: 'ACCESS CODE',
+            prefixIcon: Icon(Icons.key),
+          ),
+          onSubmitted: (_) => Navigator.pop(dialogContext, true),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('CANCEL'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('UNLOCK'),
+          ),
+        ],
+      ),
+    );
+    final enteredCode = controller.text;
+    controller.dispose();
+    if (!context.mounted || unlocked != true) return;
+    if (enteredCode != 'OOOOBYUOCRC') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Incorrect creator access code.')),
+      );
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const CreatorToolsPage()),
+    );
+  }
+
   Future<void> _openYoutubeChannel(BuildContext context) async {
     try {
       final bool opened = await _channel.invokeMethod<bool>(
@@ -881,19 +927,112 @@ class VirtualDashPage extends StatelessWidget {
           Card(
             color: panelColor,
             child: ListTile(
-              leading: const Icon(Icons.lock_outline, color: accentColor),
-              title: const Text('CREATOR ONLY'),
-              subtitle: const Text(
-                'Creator is offline. Please try again later.',
-              ),
-              onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('CREATOR OFFLINE — Please try again later.'),
-                ),
-              ),
+              leading: const Icon(Icons.admin_panel_settings, color: accentColor),
+              title: const Text('CREATOR TOOLS'),
+              subtitle: const Text('Enter the creator access code to unlock tools.'),
+              trailing: const Icon(Icons.lock_outline),
+              onTap: () => _showCreatorAccess(context),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class CreatorToolsPage extends StatelessWidget {
+  const CreatorToolsPage({super.key});
+
+  void _open(BuildContext context, Widget page) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('URCLAIM CREATOR TOOLS')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: panelColor,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: accentColor.withValues(alpha: 0.6)),
+            ),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.verified_user, color: accentColor, size: 38),
+                SizedBox(height: 10),
+                Text('CREATOR ACCESS GRANTED',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+                SizedBox(height: 6),
+                Text('Manage your mod projects and creator workflow.',
+                    style: TextStyle(color: Colors.white70)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          _CreatorToolTile(
+            icon: Icons.auto_awesome,
+            title: 'AI MOD CREATOR',
+            subtitle: 'Generate a .yourclaim project from a description.',
+            onTap: () => _open(context, const AiCreatorPage()),
+          ),
+          _CreatorToolTile(
+            icon: Icons.folder_open,
+            title: 'MY MOD PROJECTS',
+            subtitle: 'View, import, and manage saved project packages.',
+            onTap: () => _open(context, const MyModsPage()),
+          ),
+          _CreatorToolTile(
+            icon: Icons.file_download_outlined,
+            title: 'EXPORT PROJECTS',
+            subtitle: 'Save .yourclaim packages to your device.',
+            onTap: () => _open(context, const ExportPage()),
+          ),
+          const SizedBox(height: 12),
+          const InfoCard(
+            title: 'BUILD STATUS',
+            message: 'Project generation and package export are available in this launcher. Creating a source package does not by itself compile or install a working .geode mod; that still requires a successful Geode build.',
+            icon: Icons.info_outline,
+          ),
+          const InfoCard(
+            title: 'ACCESS NOTE',
+            message: 'This access-code check is performed inside the app. It is a convenience gate, not strong security against someone inspecting or modifying the APK. Protect genuinely sensitive creator actions with server-side authentication.',
+            icon: Icons.lock_outline,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CreatorToolTile extends StatelessWidget {
+  const _CreatorToolTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: panelColor,
+      child: ListTile(
+        leading: Icon(icon, color: accentColor, size: 30),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+        subtitle: Text(subtitle),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: onTap,
       ),
     );
   }
