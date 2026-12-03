@@ -563,52 +563,6 @@ class HomePage extends StatelessWidget {
     }
   }
 
-  Future<void> _showCreatorAccess(BuildContext context) async {
-    final controller = TextEditingController();
-    final unlocked = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: panelColor,
-        title: const Text('CREATOR ACCESS'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          obscureText: true,
-          autocorrect: false,
-          enableSuggestions: false,
-          decoration: const InputDecoration(
-            labelText: 'ACCESS CODE',
-            prefixIcon: Icon(Icons.key),
-          ),
-          onSubmitted: (_) => Navigator.pop(dialogContext, true),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('CANCEL'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('UNLOCK'),
-          ),
-        ],
-      ),
-    );
-    final enteredCode = controller.text;
-    controller.dispose();
-    if (!context.mounted || unlocked != true) return;
-    if (enteredCode != 'OOOOBYUOCRC') {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Incorrect creator access code.')),
-      );
-      return;
-    }
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const CreatorToolsPage()),
-    );
-  }
-
   Future<void> _openYoutubeChannel(BuildContext context) async {
     try {
       final bool opened = await _channel.invokeMethod<bool>(
@@ -848,6 +802,54 @@ class HomePage extends StatelessWidget {
 
 class VirtualDashPage extends StatelessWidget {
   const VirtualDashPage({super.key});
+
+  Future<void> _showCreatorAccess(BuildContext context) async {
+    final controller = TextEditingController();
+    final unlocked = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: panelColor,
+        title: const Text('CREATOR ACCESS'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          obscureText: true,
+          autocorrect: false,
+          enableSuggestions: false,
+          decoration: const InputDecoration(
+            labelText: 'ACCESS CODE',
+            prefixIcon: Icon(Icons.key),
+          ),
+          onSubmitted: (_) => Navigator.pop(dialogContext, true),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('CANCEL'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('UNLOCK'),
+          ),
+        ],
+      ),
+    );
+    final enteredCode = controller.text;
+    controller.dispose();
+    if (!context.mounted || unlocked != true) return;
+    if (enteredCode != 'OOOOBYUOCRC') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Incorrect creator access code.')),
+      );
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const CreatorToolsPage()),
+    );
+  }
+
+
 
   static const List<Map<String, String>> levels = [
     {'name': 'First Flight', 'length': 'Tiny'},
@@ -1199,7 +1201,7 @@ class _AiCreatorPageState extends State<AiCreatorPage> {
       final prompt = '''
 You are generating a complete URCLAIM .yourclaim source-project for a Geometry Dash Geode mod targeting Android32, Geometry Dash Android 2.2081, and Geode SDK 5.11.2.
 Return a concise project summary, feature list, and setup notes, followed by exactly one fenced C++ code block containing a complete src/main.cpp.
-The source must include the correct Geode headers, a valid Geode entry point or $modify hook appropriate to the requested feature, and compile-safe code. Use only documented public Geode SDK APIs you are confident exist. Do not add custom data members directly to a $modify class; use struct Fields where needed. If the requested feature cannot be implemented confidently, create a safe minimal working scaffold and clearly mark the missing part as TODO rather than inventing APIs. Do not claim it has been compiled or tested. Do not generate code that steals data, bypasses security, harms devices, or accesses accounts without permission.
+The source must include the correct Geode headers, a valid Geode entry point or \$modify hook appropriate to the requested feature, and compile-safe code. Use only documented public Geode SDK APIs you are confident exist. Do not add custom data members directly to a $modify class; use struct Fields where needed. If the requested feature cannot be implemented confidently, create a safe minimal working scaffold and clearly mark the missing part as TODO rather than inventing APIs. Do not claim it has been compiled or tested. Do not generate code that steals data, bypasses security, harms devices, or accesses accounts without permission.
 User's mod request:
 $request
 ''';
